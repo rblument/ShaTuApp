@@ -96,6 +96,18 @@ public class ShaTuTutor implements TutorSvc {
     private static final int MAX_BITS_SIZE = 32;
 
     /**
+     * What the student is told when a request fails in a way the student can't
+     * fix. The details go to the log.
+     */
+    public static final String UNEXPECTED_ERROR_MESSAGE = "ShaTu had a problem with that request. Please try again.";
+
+    /**
+     * What the student is told when the database fails. The details go to the
+     * log.
+     */
+    public static final String DATABASE_ERROR_MESSAGE = "ShaTu had a problem with its database. Please try again. If it keeps happening, check that MySQL is running.";
+
+    /**
      * Handler for logging non-exception messages from this class versus thrown
      * exception, which are logged by the exception.
      */
@@ -191,7 +203,7 @@ public class ShaTuTutor implements TutorSvc {
                 } catch (ObjNotFoundException ex) {
                     return createError("No session exists for user: " + userId, ex);
                 } catch (NonRecoverableException ex) {
-                    return createError(ex.toString(), ex);
+                    return createPlainError(DATABASE_ERROR_MESSAGE, ex.toString(), ex);
                 }
 
                 String msg = "Session verified for " + request.getUserId();
@@ -213,17 +225,47 @@ public class ShaTuTutor implements TutorSvc {
             return createError("Tutor received an unknown request type: " + request.getRequestType().getRequestName(),
                     ex);
         } catch (SecurityException ex) {
-            return createError("ShaTuTutor_ERR_2", ex);
+            return createPlainError(UNEXPECTED_ERROR_MESSAGE, "ShaTuTutor_ERR_2", ex);
         } catch (IllegalAccessException ex) {
-            return createError("ShaTuTutor_ERR_3", ex);
+            return createPlainError(UNEXPECTED_ERROR_MESSAGE, "ShaTuTutor_ERR_3", ex);
         } catch (IllegalArgumentException ex) {
-            return createError("ShaTuTutor_ERR_4", ex);
+            return createPlainError(UNEXPECTED_ERROR_MESSAGE, "ShaTuTutor_ERR_4", ex);
         } catch (InvocationTargetException ex) {
-            // The handler threw, e.g., the database is down. Send its message
-            // so the user sees more than an error code.
+            // The handler threw, e.g., the database is down. The student gets
+            // a plain sentence, and the log gets the details.
             Exception cause = (Exception) ex.getCause();
-            return createError("Unable to complete " + methodName + ": " + cause.getMessage(), cause);
+            return createPlainError(plainMessageFor(cause),
+                    "Unable to complete " + methodName + ": " + cause.getMessage(), cause);
         }
+    }
+
+    /**
+     * Chooses the sentence the student sees when a request handler throws.
+     *
+     * A database failure gets the database sentence. An IllegalArgumentException
+     * thrown by a ShaTu class carries a sentence written for the student, so it
+     * is sent as it is. Anything else (a NullPointerException, a
+     * NumberFormatException from the JDK, etc.) would show Java text, so it gets
+     * the general sentence.
+     *
+     * @param cause the exception thrown by the handler
+     * @return the text to send to the student
+     */
+    static String plainMessageFor(Exception cause) {
+        if (cause instanceof NonRecoverableException) {
+            return DATABASE_ERROR_MESSAGE;
+        }
+
+        if (cause instanceof IllegalArgumentException && cause.getMessage() != null) {
+            StackTraceElement[] frames = cause.getStackTrace();
+
+            // The first frame is the code that created the exception.
+            if (frames.length > 0 && frames[0].getClassName().startsWith("edu.regis.shatu")) {
+                return cause.getMessage();
+            }
+        }
+
+        return UNEXPECTED_ERROR_MESSAGE;
     }
 
     /**
@@ -302,7 +344,7 @@ public class ShaTuTutor implements TutorSvc {
         } catch (ObjNotFoundException ex) {
             return createError("Account not found for: " + account.getUserId(), ex);
         } catch (NonRecoverableException ex) {
-            return createError("Unable to update account: " + ex.getMessage(), ex);
+            return createPlainError(DATABASE_ERROR_MESSAGE, "Unable to update account: " + ex.getMessage(), ex);
         }
     }
 
@@ -362,7 +404,7 @@ public class ShaTuTutor implements TutorSvc {
         } catch (ObjNotFoundException e) {
             return new TutorReply("UnknownUser");
         } catch (NonRecoverableException ex) {
-            return createError("Unable to verify user: " + ex.getMessage(), ex);
+            return createPlainError(DATABASE_ERROR_MESSAGE, "Unable to verify user: " + ex.getMessage(), ex);
         }
     }
 
@@ -389,7 +431,7 @@ public class ShaTuTutor implements TutorSvc {
         } catch (ObjNotFoundException e) {
             return createError("Account not found for: " + requestAcct.getUserId(), null);
         } catch (NonRecoverableException ex) {
-            return createError("Unable to verify password: " + ex.getMessage(), ex);
+            return createPlainError(DATABASE_ERROR_MESSAGE, "Unable to verify password: " + ex.getMessage(), ex);
         }
     }
 
@@ -550,7 +592,7 @@ public class ShaTuTutor implements TutorSvc {
     } catch (ObjNotFoundException e) {
         return new TutorReply("UnknownUser");
     } catch (NonRecoverableException ex) {
-        return createError("Unable to sign in: " + ex.getMessage(), ex);
+        return createPlainError(DATABASE_ERROR_MESSAGE, "Unable to sign in: " + ex.getMessage(), ex);
     }
 }
 
@@ -577,10 +619,7 @@ public class ShaTuTutor implements TutorSvc {
             reply.setData("Student model not found for: " + requestAcct.getUserId());
             return reply;
         } catch (NonRecoverableException ex) {
-            Logger.getLogger(ShaTuTutor.class.getName()).log(Level.SEVERE, null, ex);
-            TutorReply reply = new TutorReply(":ERR");
-            reply.setData("NonRecoverableException occured during sign-out");
-            return reply;
+            return createPlainError(DATABASE_ERROR_MESSAGE, "Unable to sign out: " + ex.getMessage(), ex);
         }
     }
     
@@ -608,10 +647,7 @@ public class ShaTuTutor implements TutorSvc {
         }
         // Is the database connection good?
         catch (NonRecoverableException ex) {
-            System.getLogger(ShaTuTutor.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
-            TutorReply reply = new TutorReply(":ERR");
-            reply.setData("NonRecoverableException occurred during save");
-            return reply;
+            return createPlainError(DATABASE_ERROR_MESSAGE, "Unable to save the session: " + ex.getMessage(), ex);
         }
     } // End saveSession()
 
@@ -1456,6 +1492,21 @@ public class ShaTuTutor implements TutorSvc {
         }
 
         return new TutorReply(":ERR", errMsg);
+    }
+
+    /**
+     * Like createError, but the student is sent a plain sentence, while the
+     * log gets the details, which may hold Java or database text.
+     *
+     * @param plainMsg the sentence sent to the student
+     * @param logMsg the text written to the log
+     * @param ex the exception that caused the error
+     * @return a TutorReply with an ":ERR" status
+     */
+    private TutorReply createPlainError(String plainMsg, String logMsg, Exception ex) {
+        Logger.getLogger(ShaTuTutor.class.getName()).log(Level.SEVERE, logMsg, ex);
+
+        return new TutorReply(":ERR", plainMsg);
     }
 
     /**
