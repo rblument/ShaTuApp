@@ -423,4 +423,9 @@ public class MessageLenView extends UserRequestView {
 
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.LENGTH;
+    }
 }

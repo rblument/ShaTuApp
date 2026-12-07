@@ -581,4 +581,9 @@ public class ChoiceFunctionView extends UserRequestView implements KeyListener {
         hintButton.setEnabled(practice && hasExample);
     } 
 
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.CHOICE_FUNCTION;
+    }
+
 }

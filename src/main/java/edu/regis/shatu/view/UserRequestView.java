@@ -21,6 +21,7 @@ import edu.regis.shatu.model.StepCompletion;
 import edu.regis.shatu.model.TutoringSession;
 import edu.regis.shatu.model.aol.NewExampleRequest;
 import edu.regis.shatu.model.aol.PendingTask;
+import edu.regis.shatu.model.aol.StepSubType;
 import edu.regis.shatu.view.act.HintAction;
 import edu.regis.shatu.view.act.NewExampleAction;
 import edu.regis.shatu.view.act.StepCompletionAction;
@@ -101,6 +102,17 @@ public abstract class UserRequestView extends GPanel {
      */
     public abstract StepCompletion stepCompletion();
 
+    /**
+     * Return the screen this view is, so the view can tell whether the current
+     * step of the tutoring session belongs to it. A view that is not one of
+     * the practice screens keeps this default and returns null.
+     *
+     * @return the StepSelection of this view, or null
+     */
+    protected StepSelection getStepSelection() {
+        return null;
+    }
+
     public UserRequestView() {
         initializePracticeButtons();
         createButtonPanel();
@@ -117,8 +129,12 @@ public abstract class UserRequestView extends GPanel {
         random = new Random();
         this.model = model;
 
-        updateView();
-        configureModeSpecificUI();
+        try {
+            updateView();
+            configureModeSpecificUI();
+        } finally {
+            disableCheckAndHintForOtherStep();
+        }
     }
 
     /**
@@ -149,6 +165,31 @@ public abstract class UserRequestView extends GPanel {
     }
 
     /**
+     * Turn the Check and Hint buttons off when the current step of the
+     * tutoring session does not belong to this view, or when there is no
+     * current step, so that nothing is sent to the tutor for another screen's
+     * step. This only turns the buttons off, it never turns them on.
+     */
+    protected void disableCheckAndHintForOtherStep() {
+        StepSelection screen = getStepSelection();
+        if (screen == null) {
+            return;
+        }
+
+        StepSubType subType = null;
+        if (model != null && model.currentTask() != null
+                && model.currentTask().getCurrentStep() != null
+                && model.currentTask().getCurrentStep().getStep() != null) {
+            subType = model.currentTask().getCurrentStep().getStep().getSubType();
+        }
+
+        if (subType == null || subType.getViewName() != screen) {
+            checkButton.setEnabled(false);
+            hintButton.setEnabled(false);
+        }
+    }
+
+    /**
      * Assign the given task as the current task in our tutoring session model
      * and display this task and associated step(s) in the view.
      *
@@ -159,7 +200,11 @@ public abstract class UserRequestView extends GPanel {
             model = MainFrame.instance().getModel();
         }
         model.addCurrentTask(task);
-        updateView();
+        try {
+            updateView();
+        } finally {
+            disableCheckAndHintForOtherStep();
+        }
     }
 
     /**
@@ -186,6 +231,7 @@ public abstract class UserRequestView extends GPanel {
         newExampleButton.addActionListener(e -> {
             checkButton.setEnabled(true);
             hintButton.setEnabled(true);
+            disableCheckAndHintForOtherStep();
         });
     }
 
@@ -239,6 +285,7 @@ public abstract class UserRequestView extends GPanel {
         newExampleButton.addActionListener(e -> {
             checkButton.setEnabled(true);
             hintButton.setEnabled(true);
+            disableCheckAndHintForOtherStep();
         }); // Re-add the lambda listener
 
         // Set the default button states
@@ -252,11 +299,13 @@ public abstract class UserRequestView extends GPanel {
         hintButton.setText("Hint");
         newExampleButton.setText("New Example");
 
+        disableCheckAndHintForOtherStep();
     }
 
     public void actionPerformed(ActionEvent e) {
         checkButton.setEnabled(true);
         hintButton.setEnabled(true);
+        disableCheckAndHintForOtherStep();
     }
 
     public JButton getCheckButton() {

@@ -577,4 +577,9 @@ public class ShaZeroView extends UserRequestView implements KeyListener {
             problemSize = 32;
         }
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.SHA_ZERO;
+    }
 }

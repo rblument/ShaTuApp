@@ -722,4 +722,9 @@ public class EncodeView extends UserRequestView {
         
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.ENCODE;
+    }
 }

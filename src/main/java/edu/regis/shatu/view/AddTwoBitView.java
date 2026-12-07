@@ -370,5 +370,10 @@ public class AddTwoBitView extends UserRequestView implements KeyListener {
             responseTextArea.setEnabled(true);
         }
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.ADD_TWO_BIT;
+    }
     
 }

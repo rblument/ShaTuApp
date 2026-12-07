@@ -479,4 +479,9 @@ public class Pad0View extends UserRequestView {
 
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.PAD;
+    }
 }

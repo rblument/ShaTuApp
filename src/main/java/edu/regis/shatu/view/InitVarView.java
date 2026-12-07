@@ -279,4 +279,9 @@ public class InitVarView extends UserRequestView { // implements ActionListener
         stepCompletion.setStep(currentStep);
         return stepCompletion;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.INIT_VARS;
+    }
 }

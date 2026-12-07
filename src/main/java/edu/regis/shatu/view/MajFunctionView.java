@@ -692,4 +692,9 @@ public class MajFunctionView extends UserRequestView implements KeyListener {
         checkButton.setEnabled(false);
         responseTextArea.setText("");
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.MAJ_FUNCTION;
+    }
 }

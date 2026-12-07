@@ -486,4 +486,9 @@ public class ShiftRightView extends UserRequestView implements KeyListener {
 
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.SHIFT_RIGHT;
+    }
 }

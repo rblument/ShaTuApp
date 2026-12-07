@@ -524,4 +524,9 @@ public class Add1View extends UserRequestView {
 
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.ADD1;
+    }
 }
