@@ -15,6 +15,7 @@
 
 package edu.regis.shatu;
 
+import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -22,6 +23,8 @@ import java.net.Socket;
 import java.util.logging.Level;
 import java.util.logging.LogManager;
 import java.util.logging.Logger;
+
+import javax.swing.JOptionPane;
 
 import edu.regis.shatu.svc.ShaTuServer;
 import edu.regis.shatu.util.ResourceMgr;
@@ -93,16 +96,27 @@ public class ShaTuApp {
             startClient();
         } catch (InterruptedException ex) {
             Logger.getLogger(ShaTuApp.class.getName()).log(Level.SEVERE, null, ex);
+        } catch (IOException ex) {
+            // The server could not get its port, so the client is never started.
+            LOGGER.log(Level.SEVERE, "ShaTu server could not open port " + ShaTuServer.PORT, ex);
+            showPortInUse();
+            System.exit(1);
         }
     }
 
     /**
      * Starts the backend ShaTu socket server as a daemon thread.
+     *
+     * @throws IOException if the server's port cannot be opened, for example
+     * when another copy of ShaTu is already using it
      */
-    private static void startServer() throws InterruptedException {
+    private static void startServer() throws InterruptedException, IOException {
         LOGGER.info(" Starting ShaTu Server (Tutoring Service)...");
         
-        Thread serverThread = new Thread(new ShaTuServer(), "ShaTuServer");
+        ShaTuServer server = new ShaTuServer();
+        server.bind();
+
+        Thread serverThread = new Thread(server, "ShaTuServer");
         serverThread.setDaemon(true);
         serverThread.start();
 
@@ -122,6 +136,23 @@ public class ShaTuApp {
         MainFrame.instance();      
             
         LOGGER.info("ShaTu Initialization successful.");
+    }
+
+    /**
+     * Tells the user that ShaTu cannot start because its port is taken. The
+     * message is shown in a dialog on three lines, or logged on one line when
+     * there is no display.
+     */
+    private static void showPortInUse() {
+        String message = "ShaTu could not start because port " + ShaTuServer.PORT + " is already in use.\n"
+                + "ShaTu may already be open. Use the window that is already open,\n"
+                + "or close it and start ShaTu again.";
+
+        if (GraphicsEnvironment.isHeadless()) {
+            LOGGER.severe(message.replace('\n', ' '));
+        } else {
+            JOptionPane.showMessageDialog(null, message, "Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**
