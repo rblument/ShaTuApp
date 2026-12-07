@@ -52,6 +52,11 @@ import edu.regis.shatu.model.aol.TaskKind;
 import edu.regis.shatu.model.aol.Timeout;
 import edu.regis.shatu.model.steps.AddOneStep;
 import edu.regis.shatu.model.steps.InformationStep;
+import edu.regis.shatu.model.steps.Pad0Step;
+import edu.regis.shatu.model.steps.MessageLenStep;
+import edu.regis.shatu.model.steps.MessageLengthEncoding;
+import edu.regis.shatu.model.steps.PrepScheduleStep;
+import edu.regis.shatu.model.steps.InitVarStep;
 import edu.regis.shatu.model.steps.Step;
 import edu.regis.shatu.svc.ProblemSvc;
 import java.util.ArrayList;
@@ -118,7 +123,7 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 problem.setSequenceIndex(rs.getInt("SequenceIndex"));
                 problem.setMessageToHash(rs.getString("Message"));
                              
-                problem.setTasks(retrieveTasks(id, conn));
+                problem.setTasks(retrieveTasks(id, problem.getMessageToHash(), conn));
                 
                 return problem;
 
@@ -222,9 +227,10 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      * @param parent &lt;Unit> // ToDo is this always true?
      * @return a Task list.
      */
-    private ArrayList<Task> retrieveTasks(int problemId, Connection conn) throws NonRecoverableException {
+    private ArrayList<Task> retrieveTasks(int problemId, String message, Connection conn) throws NonRecoverableException {
         final String sql = 
-                "SELECT Id, Title, Description, Kind, SequenceIndex, ExampleType FROM Task WHERE ProblemId = ? ";
+                "SELECT Id, Title, Description, Kind, SequenceIndex, ExampleType FROM Task "
+                + "WHERE ProblemId = ? ORDER BY SequenceIndex, Id";
 
         ArrayList<Task> tasks = new ArrayList<>();
 
@@ -245,11 +251,15 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 task.setSequenceIndex(rs.getInt("SequenceIndex"));
                 task.setType(ProblemType.valueOf(rs.getString("ExampleType")));
 
-                tasks.add(task);    // Should this line go after task.setSteps()?
-                
-                task.setSteps(retrieveSteps(task.getId(), conn));
-
-                // ToDo: retrieve exercising locations
+                task.setSteps(retrieveSteps(task.getId(), message, conn));
+                for (Step step : task.getSteps()) {
+                    for (Integer componentId : step.getExercisedComponentIds()) {
+                        if (!task.getExercisedComponentIds().contains(componentId)) {
+                            task.addExercisedComponentId(componentId);
+                        }
+                    }
+                }
+                tasks.add(task);
             }
 
             return tasks;
@@ -270,10 +280,11 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      *                 method.
      * @return a List of Step elements, may be empty.
      */
-    private ArrayList<Step> retrieveSteps(int taskId, Connection conn)
+    private ArrayList<Step> retrieveSteps(int taskId, String message, Connection conn)
             throws NonRecoverableException {
         final String sql =
-                "SELECT Id, Title, Description, SequenceIndex, StepSubType, SubTypeId, TimeoutId FROM Step WHERE TaskId = ?";
+                "SELECT Id, Title, Description, SequenceIndex, ExercisedComponentId, StepSubType, "
+                + "SubTypeId, TimeoutId FROM Step WHERE TaskId = ? ORDER BY SequenceIndex, Id";
 
         ArrayList<Step> steps = new ArrayList<>();
 
@@ -295,8 +306,12 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 step.setTitle(rs.getString("Title"));           
                 step.setDescription(rs.getString("Description"));      
                 step.setTimeout(retrieveTimeout(rs.getInt("TimeoutId"), conn));
+                int componentId = rs.getInt("ExercisedComponentId");
+                if (!rs.wasNull()) {
+                    step.addExercisedComponentId(componentId);
+                }
                 
-                String stepData = extractStepSubTypeData(subType, subTypeId, conn);
+                String stepData = extractStepSubTypeData(subType, subTypeId, message, conn);
                 
                 // Convert raw text to JSON for INFO_MESSAGE
                 if (subType == StepSubType.INFO_MESSAGE && stepData != null && !stepData.isEmpty()) {
@@ -359,11 +374,9 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
     }
     
     
-    private String extractEncodeAsciiData(Connection conn) throws NonRecoverableException {
+    private String extractEncodeAsciiData(String question) throws NonRecoverableException {
         try {
             EncodeAsciiStep step = new EncodeAsciiStep();
-
-            String question = "Regis Computer Science Rocks!";
             step.setQuestion(question);
 
             StringBuilder binary = new StringBuilder();
@@ -383,10 +396,8 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
     }
 
 
-    private String extractAddOneBitData(Connection conn) throws NonRecoverableException {
+    private String extractAddOneBitData(String question) throws NonRecoverableException {
         AddOneStep step = new AddOneStep();
-
-        String question = "Regis Computer Science Rocks!";
         step.setQuestion(question);
         step.setMessageLength(question.length());
         step.setResult(addOneBitAnswer(question));
@@ -412,7 +423,7 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      * @param subTypeId index into the appropriate table determined by subType
      * @return
      */
-    private String extractStepSubTypeData(StepSubType subType, int subTypeId, Connection conn)
+    private String extractStepSubTypeData(StepSubType subType, int subTypeId, String message, Connection conn)
             throws NonRecoverableException {
         switch (subType) {
             case INFO_MESSAGE:
@@ -424,17 +435,26 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
             case ENCODE_HEX:
                 return ""; // TBD
             case ENCODE_ASCII:
-                return extractEncodeAsciiData(conn);
+                return extractEncodeAsciiData(message);
             case ADD_ONE_BIT:
-                return extractAddOneBitData(conn);
+                return extractAddOneBitData(message);
             case PAD_ZEROS:
-                return ""; // TBD
+                Pad0Step pad = new Pad0Step();
+                pad.setQuestion(message);
+                pad.setMessageLength(message.length());
+                pad.setResult(Integer.toString(Math.floorMod(448 - (8 * message.length() + 1), 512)));
+                return gson.toJson(pad);
             case ADD_MSG_LENGTH:
-                return ""; // TBD
+                MessageLenStep length = new MessageLenStep();
+                length.setQuestion(message);
+                length.setMessageLength(message.length());
+                length.setResult(MessageLengthEncoding.practiceAnswer(message.length()));
+                length.setLengthBits64(MessageLengthEncoding.lengthBits64(message.length()));
+                return gson.toJson(length);
             case PREPARE_SCHEDULE:
-                return ""; // TBD
+                return gson.toJson(new PrepScheduleStep());
             case INITIALIZE_VARS:
-                return ""; // TBD
+                return gson.toJson(new InitVarStep());
             case COMPRESS_ROUND:
                 return ""; // TBD
             case ROTATE_BITS:
