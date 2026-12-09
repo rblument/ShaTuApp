@@ -13,7 +13,6 @@ import edu.regis.shatu.svc.TutorReply;
 
 /** Practice the two temporary words of the first SHA-256 compression round. */
 public class CompressRound extends Objective {
-    private static final int K0 = 0x428a2f98;
     private final Random random;
 
     public CompressRound(Student student) {
@@ -34,12 +33,8 @@ public class CompressRound extends Objective {
 
     @Override
     public TutorReply example(TutoringSession session, String jsonData) {
-        CompressRoundStep step = new CompressRoundStep();
-        step.setRound(0);
-        step.setWorkingVariables(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19);
-        step.setRoundConstant(K0);
-        step.setScheduleWord(random.nextInt());
+        // The inputs and the expected T1 and T2 of round 0, for a random schedule word
+        CompressRoundStep step = CompressRoundStep.firstRound(random.nextInt());
         return genericExample(step, StepSubType.COMPRESS_ROUND, ProblemType.COMPRESS_ROUND,
                 KnowledgeComponentKind.COMPRESS_ROUND, "Compute T1 and T2 for the first SHA-256 compression round");
     }
@@ -52,11 +47,7 @@ public class CompressRound extends Objective {
         } catch (RuntimeException ex) {
             return createError("Request a compression round example before checking an answer.", ex);
         }
-        if (submitted == null || submitted.getRound() != 0 || submitted.getRoundConstant() != K0
-                || submitted.getA() != 0x6a09e667 || submitted.getB() != 0xbb67ae85
-                || submitted.getC() != 0x3c6ef372 || submitted.getD() != 0xa54ff53a
-                || submitted.getE() != 0x510e527f || submitted.getF() != 0x9b05688c
-                || submitted.getG() != 0x1f83d9ab || submitted.getH() != 0x5be0cd19) {
+        if (submitted == null || !submitted.hasFirstRoundInputs()) {
             return createError("Request a compression round example before checking an answer.", null);
         }
         String[] expected = temporaryWords(submitted);
@@ -65,17 +56,15 @@ public class CompressRound extends Objective {
                 KnowledgeComponentKind.COMPRESS_ROUND);
     }
 
-    /** The SHA-256 round functions and Java's 32-bit wraparound produce T1 and T2. */
+    /**
+     * The expected T1 and T2 of the given round, which are always worked out
+     * from its inputs and never read from the expected outputs in the step.
+     *
+     * @param step the round
+     * @return T1 and T2 as 8 hex digits each
+     */
     static String[] temporaryWords(CompressRoundStep step) {
-        int a = step.getA(), b = step.getB(), c = step.getC();
-        int e = step.getE(), f = step.getF(), g = step.getG();
-        int sigma1 = Integer.rotateRight(e, 6) ^ Integer.rotateRight(e, 11) ^ Integer.rotateRight(e, 25);
-        int choice = (e & f) ^ (~e & g);
-        int sigma0 = Integer.rotateRight(a, 2) ^ Integer.rotateRight(a, 13) ^ Integer.rotateRight(a, 22);
-        int majority = (a & b) ^ (a & c) ^ (b & c);
-        int t1 = step.getH() + sigma1 + choice + step.getRoundConstant() + step.getScheduleWord();
-        int t2 = sigma0 + majority;
-        return new String[] {String.format("%08x", t1), String.format("%08x", t2)};
+        return new String[] {CompressRoundStep.toHex(step.calculateT1()), CompressRoundStep.toHex(step.calculateT2())};
     }
 
     private static String normalizedHex(String answer) {

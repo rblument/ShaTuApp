@@ -806,19 +806,27 @@ public class ShaTuTutor implements TutorSvc {
 
                 TutorReply reply = currObjective.completeStep(completion);
 
+                boolean correct = isCorrectCompletion(reply);
+
                 // Persist the step as completed for this student if the answer was correct.
-                if (isCorrectCompletion(reply)) {
+                if (correct) {
                     recordCompletedStep(completion, modeAtCompletion);
                 }
 
                 // Sync the mode after the step is graded
                 TutoringMode syncedMode = syncSessionTutoringMode(pType);
 
-                if (step.getSubType() == StepSubType.ENCODE_ASCII) {
-                    reply = handleEncodeAsciiCompletion(completion, reply);
-                } else if (isCorrectCompletion(reply) && recommendsNextTask(reply)) {
-                    reply = advanceToNextTask(reply);
+                // The student only moves on when they have just finished the task they are
+                // on. Practicing another task, e.g., one they did before, leaves their saved
+                // place alone, otherwise it would skip the task they haven't finished.
+                if (correct && isPracticeOfPendingTask(pType) && readyToMoveOn(pType, reply)) {
+                    TutorReply moved = moveToNextPosition(reply);
+
+                    if (moved != reply) {
+                        return moved; // It has the tutoring mode of the task it moved to
+                    }
                 }
+
                 // Carry the synced mode back so the client can follow it
                 if (syncedMode != null) {
                     reply.setTutoringMode(syncedMode);
@@ -891,43 +899,75 @@ public class ShaTuTutor implements TutorSvc {
     }
 
     /**
-    * Handles the transition from ASCII encoding to the add-one-bit task.
-    *
-    * This method is called after an ENCODE_ASCII step has already been checked by
-    * its objective. If the answer was incorrect, the original completion reply is
-    * returned. If the answer was correct, this method builds the next task,
-    * copies the generated step data into the persisted ADD_ONE_BIT task, updates
-    * the PendingTask row in the database, refreshes the in-memory session task,
-    * and returns the next pending task to the client.
-    *
-    * The generated task contains the new example data, while the persisted task
-    * contains the task and step ids that are already tied to the database problem
-    * sequence. This method keeps those ids aligned while still passing the newly
-    * generated example data forward.
-    *
-    * @param completion the StepCompletion submitted by the client for the
-    * ENCODE_ASCII step
-    * @param reply the TutorReply returned by the ENCODE_ASCII objective
-    * @return the original TutorReply if the answer was incorrect, or a TutorReply
-    * containing the next PendingTask if the answer was correct
-    */
-    private TutorReply handleEncodeAsciiCompletion(StepCompletion completion, TutorReply reply) {
-        return isCorrectCompletion(reply) ? advanceToNextTask(reply) : reply;
+     * Checks whether the student has just practiced the task they are on.
+     *
+     * The saved place of a student is the pending task of the session, which is
+     * rebuilt from the database for every request. A student can practice any
+     * task from the task list, and a completion of that practice says nothing
+     * about the task they are on, so it must not move them.
+     *
+     * @param completedType the type of the practice that was completed
+     * @return true if the pending task is a task of that type
+     */
+    private boolean isPracticeOfPendingTask(ProblemType completedType) {
+        PendingTask pending = session == null ? null : session.currentTask();
+
+        return pending != null && pending.getTask() != null && pending.getTask().getType() == completedType;
     }
 
-    /** Move to the next persisted task only after a correct completion. */
-    private TutorReply advanceToNextTask(TutorReply reply) {
+    /**
+     * Checks whether a correct answer to the pending task finishes the student's
+     * work on its current step. A student who encodes the message in ASCII
+     * moves on at once, as the first real SHA-256 step. For the other tasks the
+     * student model has to say the outcome is mastered.
+     */
+    private boolean readyToMoveOn(ProblemType completedType, TutorReply reply) {
+        return completedType == ProblemType.ASCII_ENCODE || recommendsNextTask(reply);
+    }
+
+    /**
+     * Moves the student on from the saved place: to the next step of the pending
+     * task if it has more steps, otherwise to the first step of the next task.
+     * A task is only complete when all of its steps are.
+     *
+     * @param reply the reply for the completion that finished the current step
+     * @return the reply with the next question and the new place, which is saved,
+     * an error reply if it can't be saved, or the given reply if there is no
+     * next place because the student is at the end of the course
+     */
+    private TutorReply moveToNextPosition(TutorReply reply) {
         PendingTask current = session == null ? null : session.currentTask();
-        if (current == null || current.getTask() == null) return reply;
-        Task next = LessonSequence.next(session.getProblem(), current.getTask());
-        if (next == null) return reply;
-        Step nextStep = next.currentStep();
-        if (nextStep == null) return createError("Next lesson task has no step", null);
+        if (current == null || current.getTask() == null
+                || current.currentStep() == null || current.currentStep().getStep() == null) {
+            return reply;
+        }
+
+        LessonSequence.Position next = LessonSequence.next(session.getProblem(),
+                current.getTask(), current.currentStep().getStep());
+
+        return next == null ? reply : moveTo(next, reply);
+    }
+
+    /**
+     * Makes the given place the one that is saved for the student and returns the
+     * question to show there.
+     *
+     * @param next the task and step to move to
+     * @param reply the reply to hand back if nothing can be generated
+     * @return the reply with the new pending task, whose step is the saved step
+     * with a new question, and the tutoring mode for that task
+     */
+    private TutorReply moveTo(LessonSequence.Position next, TutorReply reply) {
+        PendingTask current = session.currentTask();
+        Task nextTask = next.task();
+        Step nextStep = next.step();
 
         try {
-            String request = lessonRequest(next.getType());
-            if (request == null) return reply;
-            Objective nextObjective = getCurrentObjectiveByProbelmType(next.getType());
+            String request = lessonRequest(nextTask.getType());
+            if (request == null) {
+                return createError("There are no practice questions for " + nextTask.getType() + " tasks", null);
+            }
+            Objective nextObjective = getCurrentObjectiveByProbelmType(nextTask.getType());
             TutorReply generated = nextObjective.example(session, request);
             if (!":Success".equals(generated.getStatus())) return generated;
             PendingTask pending = gson.fromJson(generated.getData(), PendingTask.class);
@@ -935,14 +975,17 @@ public class ShaTuTutor implements TutorSvc {
                 return createError("Could not generate the next lesson step", null);
             }
             nextStep.setData(pending.currentStep().getStep().getData());
-            pending.setTask(next);
+            pending.setTask(nextTask);
             pending.currentStep().setStep(nextStep);
             ((SessionDAO) ServiceFactory.findSessionSvc()).updatePendingTask(
-                    session.getId(), current.getTask().getId(), next.getId(), nextStep.getId());
+                    session.getId(), current.getTask().getId(), nextTask.getId(), nextStep.getId());
             session.removeTask(current);
             session.addCurrentTask(pending);
             generated.setData(gson.toJson(pending));
             currObjective = nextObjective;
+
+            // The mode follows the student's level on the task they moved to, not the one they finished
+            generated.setTutoringMode(syncSessionTutoringMode(nextTask.getType()));
             return generated;
         } catch (Exception ex) {
             LOGGER.log(Level.SEVERE, "Failed to advance to next lesson task", ex);
@@ -963,6 +1006,9 @@ public class ShaTuTutor implements TutorSvc {
                 edu.regis.shatu.model.steps.AddOneStep one = new edu.regis.shatu.model.steps.AddOneStep();
                 one.setQuestion(message == null ? "A" : message);
                 return gson.toJson(one);
+            case ADD_BITS:
+                // No width: AddBits picks one from the student's assessment
+                return gson.toJson(new edu.regis.shatu.model.aol.BitOpExample());
             case PAD_ZEROS:
                 edu.regis.shatu.model.steps.Pad0Step pad = new edu.regis.shatu.model.steps.Pad0Step();
                 pad.setMessageLength(length);
@@ -1050,8 +1096,22 @@ public class ShaTuTutor implements TutorSvc {
         } catch (NonRecoverableException ex) {
             return createError("Failed to update welcome acknowledgement assessment", ex);
         }
+
+        // Only the student who is still at the welcome message moves on. If the same
+        // acknowledgement arrives again, they have already moved, so it must not
+        // skip another task: hand back where they are.
+        PendingStep pendingStep = session.currentTask().currentStep();
+        boolean atWelcome = pendingStep != null && pendingStep.getStep() != null
+                && pendingStep.getStep().getSubType() == StepSubType.INFO_MESSAGE;
+
+        if (!atWelcome) {
+            TutorReply saved = new TutorReply(":Success");
+            saved.setData(gson.toJson(session.currentTask()));
+            return saved;
+        }
+
         // The same persisted transition is used for every sequenced task.
-        return advanceToNextTask(new TutorReply(":Success"));
+        return moveToNextPosition(new TutorReply(":Success"));
     }
 
     public TutorReply completedTask(String taskInfo) {

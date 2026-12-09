@@ -311,7 +311,8 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                     step.addExercisedComponentId(componentId);
                 }
                 
-                String stepData = extractStepSubTypeData(subType, subTypeId, message, conn);
+                String stepData = extractStepSubTypeData(subType, subTypeId, message,
+                        rs.getInt("SequenceIndex"), conn);
                 
                 // Convert raw text to JSON for INFO_MESSAGE
                 if (subType == StepSubType.INFO_MESSAGE && stepData != null && !stepData.isEmpty()) {
@@ -423,17 +424,28 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      * @param subTypeId index into the appropriate table determined by subType
      * @return
      */
-    private String extractStepSubTypeData(StepSubType subType, int subTypeId, String message, Connection conn)
-            throws NonRecoverableException {
+    private String extractStepSubTypeData(StepSubType subType, int subTypeId, String message,
+            int sequenceIndex, Connection conn) throws NonRecoverableException {
         switch (subType) {
             case INFO_MESSAGE:
                 return extractInfoMsgData(subTypeId, conn);
-            case GUI_ACTION:
-                return ""; // TBD
-            case ENCODE_BINARY:
-                return ""; // TBD
-            case ENCODE_HEX:
-                return ""; // TBD
+            case ENCODE_ASCII:
+            case ADD_ONE_BIT:
+            case PAD_ZEROS:
+            case ADD_MSG_LENGTH:
+                if (message == null || message.isEmpty()) {
+                    throw new InconsistentDBException("ProblemDAO-ERR-15 A " + subType.name()
+                            + " step needs the message of its problem, which has none");
+                }
+                return extractMessageStepData(subType, message);
+            default:
+                return extractOtherStepData(subType, message, sequenceIndex);
+        }
+    }
+
+    /** The question of a step whose question is the problem's message itself. */
+    private String extractMessageStepData(StepSubType subType, String message) throws NonRecoverableException {
+        switch (subType) {
             case ENCODE_ASCII:
                 return extractEncodeAsciiData(message);
             case ADD_ONE_BIT:
@@ -444,41 +456,39 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 pad.setMessageLength(message.length());
                 pad.setResult(Integer.toString(Math.floorMod(448 - (8 * message.length() + 1), 512)));
                 return gson.toJson(pad);
-            case ADD_MSG_LENGTH:
+            default: // ADD_MSG_LENGTH
                 MessageLenStep length = new MessageLenStep();
                 length.setQuestion(message);
                 length.setMessageLength(message.length());
                 length.setResult(MessageLengthEncoding.practiceAnswer(message.length()));
                 length.setLengthBits64(MessageLengthEncoding.lengthBits64(message.length()));
                 return gson.toJson(length);
+        }
+    }
+
+    /** The question of the other practice steps, or an error if the type has none. */
+    private String extractOtherStepData(StepSubType subType, String message, int sequenceIndex)
+            throws NonRecoverableException {
+        switch (subType) {
             case PREPARE_SCHEDULE:
                 return gson.toJson(new PrepScheduleStep());
             case INITIALIZE_VARS:
                 return gson.toJson(new InitVarStep());
-            case COMPRESS_ROUND:
-                return ""; // TBD
-            case ROTATE_BITS:
-                return ""; // TBD
-            case SHIFT_BITS:
-                return ""; // TBD
-            case XOR_BITS:
-                return ""; // TBD
-            case ADD_BITS:
-                return ""; // TBD
-            case MAJORITY_FUNCTION:
-                return ""; // TBD
-            case CHOICE_FUNCTION:
-                return ""; // TBD
-            case STEP_COMPLETION_REPLY:
-                return ""; // TBD
-            case REQUEST_HINT:
-                return ""; // TBD
-            case SHA_ONE:
-                return "";
-            case SHA_ZERO:
-                return "";
             default:
-                return "";
+                // The remaining practice steps have a question made from the message
+                if (SavedQuestions.supports(subType)) {
+                    try {
+                        return SavedQuestions.load(subType, message, sequenceIndex, gson);
+                    } catch (IllegalArgumentException e) {
+                        throw new InconsistentDBException("ProblemDAO-ERR-13 Unable to load the "
+                                + subType.name() + " step: " + e.getMessage(), e);
+                    }
+                }
+
+                // Not a practice step, e.g., a hint or a reply, so a Step of this type
+                // can't be saved with a question. Don't hand the tutor a step with no data.
+                throw new InconsistentDBException("ProblemDAO-ERR-14 No data loader for step type "
+                        + subType.name() + ", which can't be a saved practice step");
         }
     }
 
