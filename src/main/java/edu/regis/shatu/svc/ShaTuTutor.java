@@ -22,6 +22,7 @@ import java.util.logging.Logger;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 
 import edu.regis.shatu.dao.SessionDAO;
 import edu.regis.shatu.dao.DeveloperModeDAO;
@@ -161,6 +162,17 @@ public class ShaTuTutor implements TutorSvc {
         // Parse the method name (e.g., ":SignIn" -> "signIn")
         String methodName = parseMethodName(request.getRequestType().getRequestName());
 
+        // These handlers change the account named in the request data, but the
+        // security token below is checked for the request's user id. Reject the
+        // request unless both name the same user, otherwise a valid token for
+        // one user could change another user's account.
+        if (methodName.equals("resetPassword") || methodName.equals("updateAccount")) {
+            if (!isAccountForRequestUser(request)) {
+                return createError("The account in the request does not belong to user: "
+                        + request.getUserId(), null);
+            }
+        }
+
         // TODO: Consider making this switch into its own method.
         // Most methods require verifying the given security token with the
         // one current known in the DB for the given user.
@@ -237,6 +249,27 @@ public class ShaTuTutor implements TutorSvc {
             return createPlainError(plainMessageFor(cause),
                     "Unable to complete " + methodName + ": " + cause.getMessage(), cause);
         }
+    }
+
+    /**
+     * Checks that the Account in the request data is for the same user as the
+     * request's user id, which is the user the security token is checked for.
+     *
+     * @param request a request whose data is a JSon encoded Account
+     * @return true if both user ids are present and equal, false otherwise
+     * (including when the data is not a valid Account)
+     */
+    private boolean isAccountForRequestUser(ClientRequest request) {
+        Account account;
+        try {
+            account = gson.fromJson(request.getData(), Account.class);
+        } catch (JsonParseException ex) {
+            return false;
+        }
+
+        return account != null
+                && request.getUserId() != null
+                && request.getUserId().equals(account.getUserId());
     }
 
     /**
