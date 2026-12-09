@@ -36,6 +36,7 @@ import edu.regis.shatu.model.Account;
 import edu.regis.shatu.model.StepCompletion;
 import edu.regis.shatu.model.Task;
 import edu.regis.shatu.model.TutoringSession;
+import edu.regis.shatu.model.aol.BitOpStep;
 import edu.regis.shatu.model.aol.PendingTask;
 import edu.regis.shatu.model.aol.ProblemType;
 import edu.regis.shatu.model.steps.ChoiceFunctionStep;
@@ -67,6 +68,7 @@ class LessonProgressTutorTest {
     private static final int CHOICE = 110;
     private static final int MAJORITY = 120;
     private static final int SHA_ONE = 230;
+    private static final int ADD_BITS = 240;
 
     /** Correct answers needed before the student model says a task is mastered. */
     private static final int ANSWERS_TO_MASTER = 4;
@@ -187,6 +189,14 @@ class LessonProgressTutorTest {
         ShaOneStep question = gson.fromJson(step.getData(), ShaOneStep.class);
 
         assertNotNull(question, "the saved question for SHA Sum 1 is missing");
+        return new StepCompletion(step, gson.toJson(question));
+    }
+
+    private StepCompletion addBitsAnswer() {
+        Step step = signIn().getProblem().findTaskById(ADD_BITS).getSteps().get(0);
+        BitOpStep question = gson.fromJson(step.getData(), BitOpStep.class);
+
+        assertNotNull(question, "the saved question for Add Bits is missing");
         return new StepCompletion(step, gson.toJson(question));
     }
 
@@ -345,15 +355,15 @@ class LessonProgressTutorTest {
     @Test
     @DisplayName("at the last step of the course the student stays where they are")
     void endOfTheCourseStaysPut() throws Exception {
-        startAt(SHA_ONE, SHA_ONE);
+        startAt(ADD_BITS, ADD_BITS);
 
         for (int i = 0; i < ANSWERS_TO_MASTER + 1; i++) {
-            TutorReply reply = complete(shaOneAnswer());
+            TutorReply reply = complete(addBitsAnswer());
 
             assertEquals(":Success", reply.getStatus(), reply.getErrorMessage());
         }
 
-        assertEquals(new Position(SHA_ONE, SHA_ONE), position());
+        assertEquals(new Position(ADD_BITS, ADD_BITS), position());
     }
 
     @Test
