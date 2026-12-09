@@ -53,6 +53,8 @@ public class StepView extends JPanel {
 
     private RotateView rotateView;
 
+    private NumberConvertView numberConvertView;
+
     private InitVarView initVarView;
 
     private ShiftRightView shiftRightView;
@@ -177,6 +179,8 @@ public class StepView extends JPanel {
                 return choiceFunctionView;
             case COMPRESS:
                 return compressionView;
+            case NUMBER_CONVERT:
+                return numberConvertView;
             case ENCODE:
                 return encodeView;
             case INIT_VARS:
@@ -218,6 +222,7 @@ public class StepView extends JPanel {
      */
     private void initializeComponents() {
         encodeView = new EncodeView();
+        numberConvertView = new NumberConvertView();
         prepareScheduleView = new PrepareScheduleView();
         compressionView = new CompressionCanvasView();
         rotateView = new RotateView();
@@ -242,6 +247,7 @@ public class StepView extends JPanel {
      */
     private void initializeLayout() {
         add(encodeView, StepSelection.ENCODE.toString());
+        add(numberConvertView, StepSelection.NUMBER_CONVERT.toString());
         add(prepareScheduleView, StepSelection.PREPARE.toString());
         add(compressionView, StepSelection.COMPRESS.toString());
         add(shiftRightView, StepSelection.SHIFT_RIGHT.toString());
