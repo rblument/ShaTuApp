@@ -73,9 +73,9 @@ class CheckHintStepScreenTest {
         // On because the example is valid (hasExample, ChoiceFunctionView.java:483-497 and 580-581).
         CHOICE_FUNCTION(StepSelection.CHOICE_FUNCTION, StepSubType.CHOICE_FUNCTION,
                 ChoiceFunctionView::new, true, true),
-        // updateView turns both off (CompressionCanvasView.java:592-593). setModel runs
-        // configureModeSpecificUI afterwards and turns them on, a new task does not.
-        COMPRESS(StepSelection.COMPRESS, StepSubType.COMPRESS_ROUND, CompressionCanvasView::new, true, false),
+        // updateView calls configureModeSpecificUI (CompressionCanvasView.java:655), which turns
+        // both on when the round has an example (CompressionCanvasView.java:686-688), so a new task does too.
+        COMPRESS(StepSelection.COMPRESS, StepSubType.COMPRESS_ROUND, CompressionCanvasView::new, true, true),
         // setModel turns both off after the base setModel (EncodeView.java:601-603).
         ENCODE(StepSelection.ENCODE, StepSubType.ENCODE_ASCII, EncodeView::new, false, true),
         XOR(StepSelection.XOR, StepSubType.XOR_BITS, ExclusiveOrView::new, true, true),
@@ -343,7 +343,7 @@ class CheckHintStepScreenTest {
             for (Practice practice : Practice.values()) {
                 if (practice == Practice.COMPRESS) {
                     // CompressionCanvasView.actionPerformed handles its own two buttons
-                    // (CompressionCanvasView.java:548) and does not use the base class one.
+                    // (CompressionCanvasView.java:565) and does not use the base class one.
                     continue;
                 }
                 String where = practice + " DO_ONE after actionPerformed";
