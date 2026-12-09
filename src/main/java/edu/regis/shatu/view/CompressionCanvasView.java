@@ -22,11 +22,16 @@ import java.awt.event.ActionListener;
 import java.nio.charset.Charset;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+
+import com.google.gson.JsonSyntaxException;
 
 import edu.regis.shatu.model.StepCompletion;
 import edu.regis.shatu.model.aol.NewExampleRequest;
 import edu.regis.shatu.model.aol.ProblemType;
+import edu.regis.shatu.model.aol.StepSubType;
 import edu.regis.shatu.model.aol.TutoringMode;
 import edu.regis.shatu.model.steps.CompressRoundStep;
 import edu.regis.shatu.model.steps.Step;
@@ -99,6 +104,9 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
     private JButton nextRoundButton = new JButton();
     private JButton newMessageButton = new JButton();
     private JButton counterButton = new JButton();
+    private final JLabel practiceQuestion = new JLabel();
+    private final JTextField t1Answer = new JTextField(8);
+    private final JTextField t2Answer = new JTextField(8);
     private SHA_256 hash;
     private String msg;
     public int count = 0;
@@ -489,6 +497,11 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
         add(newMessageButton);
         add(counterButton);
 
+        add(practiceQuestion);
+        add(t1Answer);
+        add(t2Answer);
+        add(buttonPanel);
+
     }
 
     /*
@@ -508,6 +521,10 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
                 getHeight() - (buttonHeight) - margin, messageButtonWidth, buttonHeight);
         counterButton.setBounds(getWidth() - roundButtonWidth - margin, buttonHeight + margin, roundButtonWidth,
                 buttonHeight);
+        practiceQuestion.setBounds(20, 556, Math.max(400, getWidth() - 40), 72);
+        t1Answer.setBounds(20, 632, 130, 30);
+        t2Answer.setBounds(165, 632, 130, 30);
+        buttonPanel.setBounds(20, 670, 340, 55);
     }
 
     /**
@@ -555,6 +572,10 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
         // triggers one compression round to be completed.
         // asks for new message if all 64 rounds are completed
         else if (event.getSource() == nextRoundButton) {
+            if (msg == null || msg.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Choose New Message before viewing compression rounds.");
+                return;
+            }
 
             counterButton.setText("Compression Round: " + count);
             if (count == 0) {
@@ -581,18 +602,57 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
         }
     }
 
-    @Override
     /**
-     * Updates the description, question, and hints from the model
-     * 
-     * TODO: THIS IS A PLACEHOLDER UNTIl WE HAVE HAVE THE MODEL CODE COMPLETED
+     * The compression round the student is working on.
+     *
+     * @return the current step's round, or null if the current step isn't a
+     * compression round, e.g., the student came from another task, or has no data
      */
+    private CompressRoundStep currentRound() {
+        if (model == null || model.currentTask() == null
+                || model.currentTask().currentStep() == null
+                || model.currentTask().currentStep().getStep() == null) {
+            return null;
+        }
+        Step step = model.currentTask().currentStep().getStep();
+        if (step.getSubType() != StepSubType.COMPRESS_ROUND || step.getData() == null || step.getData().isBlank()) {
+            return null;
+        }
+        try {
+            return gson.fromJson(step.getData(), CompressRoundStep.class);
+        } catch (JsonSyntaxException ex) {
+            return null;
+        }
+    }
+
+    @Override
+    /** Show the inputs of the round, and its answer when watching, otherwise clear the previous submission. */
     protected void updateView() {
-                resetButtonListeners(); // Clear any listeners applied from other views
-        checkButton.setEnabled(false);
-        hintButton.setEnabled(false);
-        newExampleButton.setEnabled(false);
-    
+        resetButtonListeners();
+        CompressRoundStep step = currentRound();
+        if (step == null) {
+            practiceQuestion.setText("Request a compression round example to begin.");
+            t1Answer.setText("");
+            t2Answer.setText("");
+            configureModeSpecificUI(); // Nothing to check or get a hint for
+            return;
+        }
+        boolean watching = model.getTutoringMode() == TutoringMode.SEE_ONE;
+        // One line per group of inputs, so that all of them fit and none is cut off
+        practiceQuestion.setText(String.format("<html>Round %d inputs:<br>"
+                + "a=%08x &nbsp; b=%08x &nbsp; c=%08x &nbsp; d=%08x<br>"
+                + "e=%08x &nbsp; f=%08x &nbsp; g=%08x &nbsp; h=%08x<br>"
+                + "K=%08x &nbsp; W=%08x &nbsp; &nbsp; %s</html>",
+                step.getRound(), step.getA(), step.getB(), step.getC(), step.getD(),
+                step.getE(), step.getF(), step.getG(), step.getH(),
+                step.getRoundConstant(), step.getScheduleWord(),
+                watching ? "T1 and T2 (hex) for this round:" : "Enter T1 and T2 in hex:"));
+        // Watching a round shows its answer, practicing it starts with empty answers
+        t1Answer.setText(watching && step.getExpectedT1() != null ? step.getExpectedT1() : "");
+        t2Answer.setText(watching && step.getExpectedT2() != null ? step.getExpectedT2() : "");
+
+        // The mode decides what can be done with this round, whenever the round changes
+        configureModeSpecificUI();
     }
     
     /**
@@ -614,16 +674,21 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
         if (mode == TutoringMode.SEE_ONE) {
             nextRoundButton.setEnabled(false);
             newMessageButton.setEnabled(false);
+            t1Answer.setEditable(false);
+            t2Answer.setEditable(false);
         }
         // DO_ONE & TEACH_ONE
         else {
             nextRoundButton.setEnabled(true);
             newMessageButton.setEnabled(true);
+            t1Answer.setEditable(true);
+            t2Answer.setEditable(true);
+            boolean hasExample = currentRound() != null;
+            checkButton.setEnabled(hasExample);
+            hintButton.setEnabled(hasExample);
         }
     } 
 
-    // I think this could be done by ShaTuTutor but removing it breaks the class
-    // TO DO: not implemented at this time
     @Override
     public NewExampleRequest newRequest() {
         NewExampleRequest ex = new NewExampleRequest(); // Will be sent to the tutor.
@@ -637,13 +702,13 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
         return ex;
     }
 
-    // I think this could be done by ShaTuTutor but removing it breaks the class
-    // TO DO: not implemented at this time
     @Override
     public StepCompletion stepCompletion() {
         Step currentStep = model.currentTask().currentStep().getStep();
 
         CompressRoundStep completedStep = gson.fromJson(currentStep.getData(), CompressRoundStep.class);
+        completedStep.setStudentT1(t1Answer.getText());
+        completedStep.setStudentT2(t2Answer.getText());
 
         StepCompletion step = new StepCompletion(currentStep, gson.toJson(completedStep));
 

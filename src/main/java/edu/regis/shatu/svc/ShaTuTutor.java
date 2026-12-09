@@ -839,17 +839,27 @@ public class ShaTuTutor implements TutorSvc {
 
                 TutorReply reply = currObjective.completeStep(completion);
 
+                boolean correct = isCorrectCompletion(reply);
+
                 // Persist the step as completed for this student if the answer was correct.
-                if (isCorrectCompletion(reply)) {
+                if (correct) {
                     recordCompletedStep(completion, modeAtCompletion);
                 }
 
                 // Sync the mode after the step is graded
                 TutoringMode syncedMode = syncSessionTutoringMode(pType);
 
-                if (step.getSubType() == StepSubType.ENCODE_ASCII) {
-                    reply = handleEncodeAsciiCompletion(completion, reply);
+                // The student only moves on when they have just finished the task they are
+                // on. Practicing another task, e.g., one they did before, leaves their saved
+                // place alone, otherwise it would skip the task they haven't finished.
+                if (correct && isPracticeOfPendingTask(pType) && readyToMoveOn(pType, reply)) {
+                    TutorReply moved = moveToNextPosition(reply);
+
+                    if (moved != reply) {
+                        return moved; // It has the tutoring mode of the task it moved to
+                    }
                 }
+
                 // Carry the synced mode back so the client can follow it
                 if (syncedMode != null) {
                     reply.setTutoringMode(syncedMode);
@@ -886,6 +896,17 @@ public class ShaTuTutor implements TutorSvc {
         }
     }
 
+    private boolean recommendsNextTask(TutorReply reply) {
+        try {
+            PendingTask task = gson.fromJson(reply.getData(), PendingTask.class);
+            Step step = task.currentStep().getStep();
+            StepCompletionReply result = gson.fromJson(step.getData(), StepCompletionReply.class);
+            return result != null && result.isNewTask();
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     /**
      * Persists that the current student completed the given step, for the unit
      * matching the tutoring mode (See One, Do One, Teach One).
@@ -911,125 +932,166 @@ public class ShaTuTutor implements TutorSvc {
     }
 
     /**
-    * Handles the transition from ASCII encoding to the add-one-bit task.
-    *
-    * This method is called after an ENCODE_ASCII step has already been checked by
-    * its objective. If the answer was incorrect, the original completion reply is
-    * returned. If the answer was correct, this method builds the next task,
-    * copies the generated step data into the persisted ADD_ONE_BIT task, updates
-    * the PendingTask row in the database, refreshes the in-memory session task,
-    * and returns the next pending task to the client.
-    *
-    * The generated task contains the new example data, while the persisted task
-    * contains the task and step ids that are already tied to the database problem
-    * sequence. This method keeps those ids aligned while still passing the newly
-    * generated example data forward.
-    *
-    * @param completion the StepCompletion submitted by the client for the
-    * ENCODE_ASCII step
-    * @param reply the TutorReply returned by the ENCODE_ASCII objective
-    * @return the original TutorReply if the answer was incorrect, or a TutorReply
-    * containing the next PendingTask if the answer was correct
-    */
-    private TutorReply handleEncodeAsciiCompletion(StepCompletion completion, TutorReply reply) {
-        PendingTask replyTask = gson.fromJson(reply.getData(), PendingTask.class);
+     * Checks whether the student has just practiced the task they are on.
+     *
+     * The saved place of a student is the pending task of the session, which is
+     * rebuilt from the database for every request. A student can practice any
+     * task from the task list, and a completion of that practice says nothing
+     * about the task they are on, so it must not move them.
+     *
+     * @param completedType the type of the practice that was completed
+     * @return true if the pending task is a task of that type
+     */
+    private boolean isPracticeOfPendingTask(ProblemType completedType) {
+        PendingTask pending = session == null ? null : session.currentTask();
 
-        if (replyTask == null || replyTask.getCurrentStep() == null) {
+        return pending != null && pending.getTask() != null && pending.getTask().getType() == completedType;
+    }
+
+    /**
+     * Checks whether a correct answer to the pending task finishes the student's
+     * work on its current step. A student who encodes the message in ASCII
+     * moves on at once, as the first real SHA-256 step. For the other tasks the
+     * student model has to say the outcome is mastered.
+     */
+    private boolean readyToMoveOn(ProblemType completedType, TutorReply reply) {
+        return completedType == ProblemType.ASCII_ENCODE || recommendsNextTask(reply);
+    }
+
+    /**
+     * Moves the student on from the saved place: to the next step of the pending
+     * task if it has more steps, otherwise to the first step of the next task.
+     * A task is only complete when all of its steps are.
+     *
+     * @param reply the reply for the completion that finished the current step
+     * @return the reply with the next question and the new place, which is saved,
+     * an error reply if it can't be saved, or the given reply if there is no
+     * next place because the student is at the end of the course
+     */
+    private TutorReply moveToNextPosition(TutorReply reply) {
+        PendingTask current = session == null ? null : session.currentTask();
+        if (current == null || current.getTask() == null
+                || current.currentStep() == null || current.currentStep().getStep() == null) {
             return reply;
         }
 
-        Step replyStep = replyTask.getCurrentStep().getStep();
-        if (replyStep == null || replyStep.getSubType() != StepSubType.STEP_COMPLETION_REPLY) {
-            return reply;
-        }
+        LessonSequence.Position next = LessonSequence.next(session.getProblem(),
+                current.getTask(), current.currentStep().getStep());
 
-        StepCompletionReply stepReply = gson.fromJson(replyStep.getData(), StepCompletionReply.class);
-        if (stepReply == null || !stepReply.isCorrect()) {
-            return reply;
-        }
+        return next == null ? reply : moveTo(next, reply);
+    }
+
+    /**
+     * Makes the given place the one that is saved for the student and returns the
+     * question to show there.
+     *
+     * @param next the task and step to move to
+     * @param reply the reply to hand back if nothing can be generated
+     * @return the reply with the new pending task, whose step is the saved step
+     * with a new question, and the tutoring mode for that task
+     */
+    private TutorReply moveTo(LessonSequence.Position next, TutorReply reply) {
+        PendingTask current = session.currentTask();
+        Task nextTask = next.task();
+        Step nextStep = next.step();
 
         try {
-            PendingTask currentTask = session.currentTask();
-            if (currentTask == null || currentTask.getTask() == null) {
-                return reply;
+            String request = lessonRequest(nextTask.getType());
+            if (request == null) {
+                return createError("There are no practice questions for " + nextTask.getType() + " tasks", null);
             }
-
-            int oldTaskId = currentTask.getTask().getId();
-
-            // Generate the next ADD ONE BIT example data.
-            Objective nextObjective = getCurrentObjectiveByProbelmType(ProblemType.ADD_ONE_BIT);
-            TutorReply nextReply = nextObjective.example(session, null);
-            PendingTask nextPendingTask = gson.fromJson(nextReply.getData(), PendingTask.class);
-
-            if (nextPendingTask == null
-                    || nextPendingTask.getCurrentStep() == null
-                    || nextPendingTask.getCurrentStep().getStep() == null) {
-                return reply;
+            Objective nextObjective = getCurrentObjectiveByProbelmType(nextTask.getType());
+            TutorReply generated = nextObjective.example(session, request);
+            if (!":Success".equals(generated.getStatus())) return generated;
+            PendingTask pending = gson.fromJson(generated.getData(), PendingTask.class);
+            if (pending == null || pending.currentStep() == null || pending.currentStep().getStep() == null) {
+                return createError("Could not generate the next lesson step", null);
             }
+            nextStep.setData(pending.currentStep().getStep().getData());
+            pending.setTask(nextTask);
+            pending.currentStep().setStep(nextStep);
+            ((SessionDAO) ServiceFactory.findSessionSvc()).updatePendingTask(
+                    session.getId(), current.getTask().getId(), nextTask.getId(), nextStep.getId());
+            session.removeTask(current);
+            session.addCurrentTask(pending);
+            generated.setData(gson.toJson(pending));
+            currObjective = nextObjective;
 
-            // Use the persisted ADD_ONE_BIT task from the current problem,
-            // not the task id from the generated example reply.
-            Task persistedNextTask = null;
-            for (Task task : session.getProblem().getTasks()) {
-                if (task.getType() == ProblemType.ADD_ONE_BIT) {
-                    persistedNextTask = task;
-                    break;
-                }
-            }
-            System.out.println("persistedNextTask id=" + persistedNextTask.getId());
-            System.out.println("persistedNextTask type=" + persistedNextTask.getType());
-            System.out.println("persistedNextTask steps size=" +
-                    (persistedNextTask.getSteps() == null ? "null" : persistedNextTask.getSteps().size()));
-
-            if (persistedNextTask == null) {
-                Logger.getLogger(ShaTuTutor.class.getName()).log(Level.SEVERE,
-                        "Could not find persisted ADD_ONE_BIT task in current problem");
-                return createError("Failed to locate ADD ONE BIT task", null);
-            }
-            if (persistedNextTask.getSteps() == null || persistedNextTask.getSteps().isEmpty()) {
-                return createError("ADD ONE BIT task has no loaded steps", null);
-            }
-
-             // Use the persisted ADD_ONE_BIT step from that task.
-            Step persistedNextStep = null;
-            for (Step step : persistedNextTask.getSteps()) {
-                if (step.getSubType() == StepSubType.ADD_ONE_BIT) {
-                    persistedNextStep = step;
-                    break;
-                }
-            }
-
-            if (persistedNextStep == null) {
-                Logger.getLogger(ShaTuTutor.class.getName()).log(Level.SEVERE,
-                        "Could not find persisted ADD_ONE_BIT step in current problem");
-                return createError("Failed to locate ADD ONE BIT step", null);
-            }
-
-            int newTaskId = persistedNextTask.getId();
-            int newStepId = persistedNextStep.getId();
-
-            // Preserve generated step data, but point at the persisted step.
-            Step generatedStep = nextPendingTask.getCurrentStep().getStep();
-            persistedNextStep.setData(generatedStep.getData());
-
-            nextPendingTask.setTask(persistedNextTask);
-            nextPendingTask.getCurrentStep().setStep(persistedNextStep);
-
-            SessionDAO dao = (SessionDAO) ServiceFactory.findSessionSvc();
-            dao.updatePendingTask(session.getId(), oldTaskId, newTaskId, newStepId);
-
-            session.removeTask(oldTaskId);
-            session.addCurrentTask(nextPendingTask);
-
-            return nextReply;
-
+            // The mode follows the student's level on the task they moved to, not the one they finished
+            generated.setTutoringMode(syncSessionTutoringMode(nextTask.getType()));
+            return generated;
         } catch (Exception ex) {
-            Logger.getLogger(ShaTuTutor.class.getName()).log(Level.SEVERE,
-                    "Failed to transition ENCODE_ASCII to ADD_ONE_BIT", ex);
-            return createError("Failed to complete Encode ASCII transition", ex);
+            LOGGER.log(Level.SEVERE, "Failed to advance to next lesson task", ex);
+            return createError("Could not save the next lesson task", ex);
         }
     }
-    
+
+    /** The seeded practice tasks use distinct request models; supply valid defaults. */
+    private String lessonRequest(ProblemType type) {
+        String message = session.getProblem() == null ? null : session.getProblem().getMessageToHash();
+        int length = message == null || message.isEmpty() ? 1 : Math.min(message.length(), 120);
+        switch (type) {
+            case ASCII_ENCODE:
+                EncodeAsciiStep ascii = new EncodeAsciiStep();
+                ascii.setQuestion(message == null ? "A" : message);
+                return gson.toJson(ascii);
+            case ADD_ONE_BIT:
+                edu.regis.shatu.model.steps.AddOneStep one = new edu.regis.shatu.model.steps.AddOneStep();
+                one.setQuestion(message == null ? "A" : message);
+                return gson.toJson(one);
+            case ADD_BITS:
+                // No width: AddBits picks one from the student's assessment
+                return gson.toJson(new edu.regis.shatu.model.aol.BitOpExample());
+            case PAD_ZEROS:
+                edu.regis.shatu.model.steps.Pad0Step pad = new edu.regis.shatu.model.steps.Pad0Step();
+                pad.setMessageLength(length);
+                return gson.toJson(pad);
+            case ADD_MSG_LENGTH:
+                edu.regis.shatu.model.steps.MessageLenStep msg = new edu.regis.shatu.model.steps.MessageLenStep();
+                msg.setMessageLength(length);
+                return gson.toJson(msg);
+            case PREPARE_SCHEDULE:
+                return gson.toJson(new edu.regis.shatu.model.steps.PrepScheduleStep());
+            case INITIALIZE_VARS:
+                return gson.toJson(new edu.regis.shatu.model.steps.InitVarStep());
+            case COMPRESS_ROUND:
+                return gson.toJson(new edu.regis.shatu.model.steps.CompressRoundStep());
+            case ROTATE_BITS:
+                edu.regis.shatu.model.aol.RotateStep rotate = new edu.regis.shatu.model.aol.RotateStep();
+                rotate.setLength(32);
+                rotate.setAmount(1);
+                rotate.setDirection(edu.regis.shatu.model.aol.RotateStep.Direction.RIGHT);
+                return gson.toJson(rotate);
+            case SHIFT_BITS:
+                edu.regis.shatu.model.steps.BitShiftStep shift = new edu.regis.shatu.model.steps.BitShiftStep();
+                shift.setBitLength(32);
+                shift.setShiftRight(true);
+                return gson.toJson(shift);
+            case XOR_BITS:
+                edu.regis.shatu.model.aol.BitOpExample xor = new edu.regis.shatu.model.aol.BitOpExample();
+                xor.setPreSize(8);
+                return gson.toJson(xor);
+            case CHOICE_FUNCTION:
+                edu.regis.shatu.model.steps.ChoiceFunctionStep choice = new edu.regis.shatu.model.steps.ChoiceFunctionStep();
+                choice.setBitLength(8);
+                return gson.toJson(choice);
+            case MAJORITY_FUNCTION:
+                edu.regis.shatu.model.steps.MajorityStep majority = new edu.regis.shatu.model.steps.MajorityStep();
+                majority.setBitLength(8);
+                return gson.toJson(majority);
+            case SHA_ZERO:
+                edu.regis.shatu.model.steps.ShaZeroStep zero = new edu.regis.shatu.model.steps.ShaZeroStep();
+                zero.setBitLength(32);
+                return gson.toJson(zero);
+            case SHA_ONE:
+                edu.regis.shatu.model.steps.ShaOneStep oneSigma = new edu.regis.shatu.model.steps.ShaOneStep();
+                oneSigma.setBitLength(32);
+                return gson.toJson(oneSigma);
+            default:
+                return null;
+        }
+    }
+
     /**
     * Completes the introductory information message step.
     *
@@ -1049,122 +1111,40 @@ public class ShaTuTutor implements TutorSvc {
     * error reply if the transition cannot be processed
     */
     public TutorReply completeInfoMsgStep(StepCompletion completion) {
-
-        // Advance past the one-time INFO_MESSAGE so it won't reappear on the next sign-in.
-        // IMPORTANT: The client UI assumes there is ALWAYS at least one pending task in the session,
-        // so we update the existing PendingTask row instead of deleting it.
-        try {
-            if (session != null) {
-                SessionDAO dao = (SessionDAO) ServiceFactory.findSessionSvc();
-                // Welcome task is always TaskId = 0
-                // SHAT-368: as per function note above, PendingTask should never be deleted
-                
-                //dao.deletePendingTask(session.getId(), 0);
-                
-                
-                //// update task from 'WELCOME' to 'ENCODE ASCII'
-                //dao.updatePendingTask(session.getId(), 0, 10, 0);
-                
-                
-
-            // TODO: Hard-coded for Choice Function development. When sequential task
-            // navigation is implemented, this should be replaced with a proper call to
-            // insertPendingTask() using the dynamically generated task from
-            // currObjective.example(). TaskId and StepId must match rows in the
-            // Task and Step tables in the database.
-            // update pending task, DO NOT DELETE PENDING TASK
-            // note: updating pendingTask to something other than 'welcome' 
-            // breaks the tutor sign-in process for a returning user
-            // due to a null step/pendingstep.
-//                dao.updatePendingTask(session.getId(), 0, 110, 0);
-                dao.updatePendingTask(session.getId(), 0, 0, 0);
-
-            }
-        } catch (Exception ex) {
-            Logger.getLogger(ShaTuTutor.class.getName())
-                  .log(Level.WARNING, "Unable to clear welcome task from PendingTask", ex);
+        if (session == null || session.currentTask() == null) {
+            return createError("There is no welcome task to complete", null);
         }
-        TutoringMode mode = session.getTutoringMode();
-        ProblemType firstProblemType;
-
-
-
-        
-        //Does this need to be updated to display where they last where for DO_ONE,  TEACH_ONE?? Will they always start with ASCII?
-        System.out.println("[ShaTuTutor.java] - [completeInfoMsgStep] - starting INFO_MESSAGE completion");
-
         try {
-            Assessment welcomeAssessment = studentModel.findAssessment(0);
-
-            if (welcomeAssessment != null
-                    && welcomeAssessment.getAssessment() != AssessmentLevel.COMPLETED) {
-
-                welcomeAssessment.incrementExposures();
-                welcomeAssessment.incrementSuccessess();
-                welcomeAssessment.setAssessment(AssessmentLevel.COMPLETED);
-
+            Assessment welcome = studentModel.findAssessment(0);
+            if (welcome != null && welcome.getAssessment() != AssessmentLevel.COMPLETED) {
+                welcome.incrementExposures();
+                welcome.incrementSuccessess();
+                welcome.setAssessment(AssessmentLevel.COMPLETED);
                 StudentModelSvc modelSvc = ServiceFactory.findStudentModelSvc();
-                modelSvc.updateAssessment(studentModel, welcomeAssessment, StudentModelFieldKind.ATTEMPTS);
-                modelSvc.updateAssessment(studentModel, welcomeAssessment, StudentModelFieldKind.SUCCESSES);
-                modelSvc.updateAssessment(studentModel, welcomeAssessment, StudentModelFieldKind.ASSESSMENT_LEVEL);
-
-                // Acknowledging the welcome message completes its step, once.
-                recordCompletedStep(completion, session != null ? session.getTutoringMode() : null);
+                modelSvc.updateAssessment(studentModel, welcome, StudentModelFieldKind.ATTEMPTS);
+                modelSvc.updateAssessment(studentModel, welcome, StudentModelFieldKind.SUCCESSES);
+                modelSvc.updateAssessment(studentModel, welcome, StudentModelFieldKind.ASSESSMENT_LEVEL);
+                recordCompletedStep(completion, session.getTutoringMode());
             }
         } catch (NonRecoverableException ex) {
             return createError("Failed to update welcome acknowledgement assessment", ex);
         }
 
-        try {
-            logInfoMessageTransitionReadiness();
-        } catch (Exception ex) {
-            Logger.getLogger(ShaTuTutor.class.getName())
-                    .log(Level.WARNING, "SHAT-347: unable to inspect next task during INFO_MESSAGE completion", ex);
+        // Only the student who is still at the welcome message moves on. If the same
+        // acknowledgement arrives again, they have already moved, so it must not
+        // skip another task: hand back where they are.
+        PendingStep pendingStep = session.currentTask().currentStep();
+        boolean atWelcome = pendingStep != null && pendingStep.getStep() != null
+                && pendingStep.getStep().getSubType() == StepSubType.INFO_MESSAGE;
+
+        if (!atWelcome) {
+            TutorReply saved = new TutorReply(":Success");
+            saved.setData(gson.toJson(session.currentTask()));
+            return saved;
         }
 
-        mode = session.getTutoringMode();
-        
-        switch (mode) {
-            case SEE_ONE:
-                firstProblemType = ProblemType.ASCII_ENCODE;
-                break;
-            case DO_ONE:
-                firstProblemType = ProblemType.ASCII_ENCODE;
-                break;
-            case TEACH_ONE:
-                firstProblemType = ProblemType.ASCII_ENCODE;
-                break;
-            default:
-                firstProblemType = ProblemType.ASCII_ENCODE;
-        }
-
-        currObjective = getCurrentObjectiveByProbelmType(firstProblemType);
-
-        String messageToHash;
-        if (session.getProblem() != null && session.getProblem().getMessageToHash() != null) {
-            messageToHash = session.getProblem().getMessageToHash();
-        } else {
-            messageToHash = "Regis Computer Science Rocks!";
-        }
-
-        EncodeAsciiStep encodeStep = new EncodeAsciiStep();
-        encodeStep.setQuestion(messageToHash);
-        String jsonData = gson.toJson(encodeStep);
-
-        try {
-            System.out.println("[ShaTuTutor.java] - [completeInfoMsgStep] - attempting DB transition sessionId="
-                    + session.getId() + ", oldTaskId=0, newTaskId=10, newStepId=1");
-            SessionDAO dao = (SessionDAO) ServiceFactory.findSessionSvc();
-            dao.updatePendingTask(session.getId(), 0, 10, 1);
-            System.out.println("[ShaTuTutor.java] - [completeInfoMsgStep] - DB transition updatePendingTask completed successfully");
-        } catch (Exception ex) {
-            Logger.getLogger(ShaTuTutor.class.getName())
-                    .log(Level.SEVERE, "SHAT-347: failed to persist INFO_MESSAGE -> ASCII_ENCODE transition", ex);
-            System.out.println("[ShaTuTutor.java] - [completeInfoMsgStep] - DB transition failed: " + ex.getMessage());
-        }
-
-        System.out.println("[ShaTuTutor.java] - [completeInfoMsgStep] - returning ASCII example to client");
-        return currObjective.example(session, jsonData);
+        // The same persisted transition is used for every sequenced task.
+        return moveToNextPosition(new TutorReply(":Success"));
     }
 
     public TutorReply completedTask(String taskInfo) {

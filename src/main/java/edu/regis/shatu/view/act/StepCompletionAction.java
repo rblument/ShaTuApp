@@ -136,6 +136,16 @@ public class StepCompletionAction extends ShaTuGuiAction {
                     Task task = pendingTask.getTask();
                     // Task task = gson.fromJson(reply.getData(), Task.class);
 
+                    if (task.getType() != ProblemType.STEP_COMPLETION_REPLY) {
+                        var session = MainFrame.instance().getModel();
+                        if (session.currentTask() != null) {
+                            session.removeTask(session.currentTask());
+                        }
+                        session.addCurrentTask(pendingTask);
+                        loadReturnedTask(task);
+                        break;
+                    }
+
                     if (task.getType() == ProblemType.STEP_COMPLETION_REPLY) {
                         String selection1 = "Move on to Next Task";
                         String selection2 = "Try Same Problem Again";
