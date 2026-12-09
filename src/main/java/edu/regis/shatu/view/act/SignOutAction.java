@@ -90,6 +90,7 @@ public class SignOutAction extends ShaTuGuiAction {
         if(reply.getStatus().equals("SIGN_OUT")){
             // Nobody is signed in, so there is no inactivity to track
             InactivityManager.instance().stopTracking();
+            HintReminder.instance().stop();
             MainFrame.instance().setModel(null);
         }
         else {

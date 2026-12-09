@@ -137,6 +137,7 @@ public class HintAction extends ShaTuGuiAction {
                             JOptionPane.showMessageDialog(MainFrame.instance(),
                                     prompt, "Tutor Reply", JOptionPane.INFORMATION_MESSAGE);
                         }
+                        HintReminder.instance().hintAsked();
                     }
             }
         } catch (IllegalArgException e) {

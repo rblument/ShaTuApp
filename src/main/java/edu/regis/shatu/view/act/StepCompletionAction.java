@@ -115,6 +115,7 @@ public class StepCompletionAction extends ShaTuGuiAction {
             // Call the overridden newRequest() method to generate an appropriate
             // request to the tutor based on the current view
             StepCompletion ex = exView.stepCompletion();
+            ex.setTimeoutOccur(HintReminder.instance().isShown());
             // Construct the request with the users data and NewExampleRequest
             // returned by the newRequest() method
             ClientRequest request = new ClientRequest(ServerRequestType.COMPLETED_STEP);

@@ -251,6 +251,23 @@ abstract public class Objective {
     }
 
     /**
+     * How long, in seconds, a student may work on a practice step before the
+     * client reminds them that they can ask for a hint.
+     */
+    private static final int REMINDER_SECONDS = 60;
+
+    /**
+     * Return the timeout of a practice step that the tutor builds. When it is
+     * reached, the client tells the student they can ask for a hint.
+     *
+     * @return a new Timeout with the reminder event
+     */
+    static Timeout practiceTimeout() {
+        return new Timeout("Complete Step", REMINDER_SECONDS,
+                Timeout.REMINDER_EVENT, "You can ask for a hint.");
+    }
+
+    /**
      * Generic example function covering the more mundane repetitive parts of
      * hint creation.
      *
@@ -265,9 +282,7 @@ abstract public class Objective {
             KnowledgeComponentKind kind, String description) {
         Step step = new Step(1, 0, subType);
 
-        // ToDo: fix timeouts
-        Timeout timeout = new Timeout("Complete Step", 0, ":No-Op", "Exceed time");
-        step.setTimeout(timeout);
+        step.setTimeout(practiceTimeout());
 
         step.setData(gson.toJson(subStep));
 

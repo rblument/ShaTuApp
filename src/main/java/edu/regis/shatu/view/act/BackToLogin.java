@@ -74,6 +74,7 @@ public class BackToLogin extends ShaTuGuiAction {
     public void actionPerformed(ActionEvent evt) {
         // Nobody is signed in, so there is no inactivity to track
         InactivityManager.instance().stopTracking();
+        HintReminder.instance().stop();
         MainFrame.instance().setModel(null); // logout
     }
 }
