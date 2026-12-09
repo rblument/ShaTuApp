@@ -12,25 +12,34 @@
 -- Author:  rickb
 -- Created: Jan 11, 2025
 
--- Eventually, this script will be useless since it's a very heavy hammer which 
--- cleans up the 'test@regis.edu' user, but also all assessment data for every 
--- student account. It's usefulness is that it leaves static course data untouched.
+-- Removes one user from ShaTuDB: the account and every row stored for it (student
+-- record, student model, developer mode, login history, assessments, tutoring
+-- sessions, pending steps and tasks, and completed steps). The rows of every other
+-- user and all course content stay as they are.
+--
+-- To remove another user, change the user id on the SET line below and nothing else.
+-- To run it, see "Remove a test user" in documentation/DATABASE_SETUP.md.
+--
+-- Foreign key checks stay on. The rows that point at another row are deleted first and the
+-- account last, so the script does not depend on ON DELETE CASCADE.
+
+SET @userId = 'test@regis.edu';
 
 USE ShaTuDB;
 
-SET FOREIGN_KEY_CHECKS = 0;  -- Disable foreign key checks
+-- A pending task points at a pending step, and a pending step at a tutoring session.
+DELETE FROM PendingTask WHERE SessionId IN (SELECT Id FROM TutoringSession WHERE UserId = @userId);
+DELETE FROM PendingStep WHERE SessionId IN (SELECT Id FROM TutoringSession WHERE UserId = @userId);
+DELETE FROM TutoringSession WHERE UserId = @userId;
 
-DELETE FROM Account WHERE UserId = 'test@regis.edu';
-DELETE FROM StudentModel WHERE UserId = 'test@regis.edu';
-DELETE FROM Student WHERE UserId = 'test@regis.edu';
+-- These point at the account.
+DELETE FROM CompletedStep WHERE UserId = @userId;
+DELETE FROM Assessment WHERE UserId = @userId;
+DELETE FROM DeveloperMode WHERE UserId = @userId;
 
--- Note this will clear every user and reset the auto-increment to zero.
-TRUNCATE TABLE Assessment;
-TRUNCATE TABLE TutoringSession;
-TRUNCATE TABLE PendingTask;
-TRUNCATE TABLE PendingStep;
-TRUNCATE TABLE CompletedStep;
+-- These have no foreign key, but belong to the user too.
+DELETE FROM LoginHistory WHERE UserId = @userId;
+DELETE FROM StudentModel WHERE UserId = @userId;
+DELETE FROM Student WHERE UserId = @userId;
 
-DELETE FROM LoginHistory WHERE UserId = 'test@regis.edu';
-
-SET FOREIGN_KEY_CHECKS = 1;  -- Reinstate foreign key checks
+DELETE FROM Account WHERE UserId = @userId;

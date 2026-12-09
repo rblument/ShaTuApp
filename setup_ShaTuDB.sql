@@ -7,6 +7,19 @@
 -- Created: Nov 8, 2024
 -- Last modified: Nov 16, 2026 for completed step persistence
 
+-- ***************************************************************************
+-- WARNING: this script DELETES the ShaTuDB database and builds it again.
+-- Every account and all progress stored in it is lost (see DROP DATABASE below).
+-- Do not run it on a database you want to keep. To update an existing
+-- database and keep the accounts, follow documentation/DATABASE_SETUP.md.
+-- ***************************************************************************
+--
+-- Course content is in these tables, which only this script fills: Course,
+-- ExercisingLocation, Hint, InfoMsgStep, KnowledgeComponent, Problem, Step,
+-- Task, Timeout and Unit. The update steps in documentation/DATABASE_SETUP.md
+-- leave them out of the data they copy back (the --ignore-table list). When you
+-- add a table that only this script fills, add it to that list in the page.
+
 -- If the ShaTuDB exists, drop it. In general, you will lose any existing data.
 DROP DATABASE IF EXISTS ShaTuDB;
 
