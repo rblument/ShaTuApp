@@ -153,8 +153,6 @@ SHATU: SHA-256 Tutor
         <ExercisingLocation course="1" unit="0" task="0" step="0" />
     </KnowledgeComponent>
     
-<<<<<<< HEAD
-=======
     <KnowledgeComponent id="100" title="Choice Function Assessment" 
              bloomLevel="Application" focus="Tutor" pedagogy="Other">
         <Description>
@@ -260,6 +258,5 @@ SHATU: SHA-256 Tutor
        <ExercisingLocation course="1" unit="0" task="0" step="0" />
    </KnowledgeComponent>
     
->>>>>>> e729936a04f120488f7da9a1bd02ddd370b85ec3
 </Course>
 
