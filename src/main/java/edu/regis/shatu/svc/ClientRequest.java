@@ -101,7 +101,10 @@ public class ClientRequest {
     
     @Override
     public String toString(){
-        return "{ \nUser Id: " + this.userId + " \nSecurity Token: " + this.securityToken +
-                " \nJSON data: " + this.data + " \nServer Request Type: " + this.requestType + " }";
+        // The security token and the data (e.g., an Account with its password
+        // hash and security answer) are left out, because this ends up in logs.
+        return "{ \nUser Id: " + this.userId +
+                " \nJSON data length: " + (this.data == null ? 0 : this.data.length()) +
+                " \nServer Request Type: " + this.requestType + " }";
     }
 }

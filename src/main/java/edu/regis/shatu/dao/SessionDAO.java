@@ -704,9 +704,9 @@ public void deletePendingTask(int sessionId, int taskId) throws NonRecoverableEx
      * @param newStepId the step id to associate with the pending step (must exist in Step table)
      */
     public void updatePendingTask(int sessionId, int oldTaskId, int newTaskId, int newStepId) throws NonRecoverableException {
-        final String selectSql = "SELECT PendingStepId FROM PendingTask WHERE SessionId = ? AND TaskId = ?";
+        final String selectSql = "SELECT PendingStepId FROM PendingTask WHERE SessionId = ? AND TaskId = ? FOR UPDATE";
         final String updateTaskSql = "UPDATE PendingTask SET TaskId = ? WHERE SessionId = ? AND TaskId = ?";
-        final String updateStepSql = "UPDATE PendingStep SET StepId = ?, NotifyTutor = ?, IsCompleted = ?, CurrentHintIndex = ? WHERE Id = ?";
+        final String updateStepSql = "UPDATE PendingStep SET StepId = ?, NotifyTutor = ?, IsCompleted = ?, CurrentHintIndex = ? WHERE Id = ? AND SessionId = ?";
 
         Connection conn = null;
         PreparedStatement selectStmt = null;
@@ -726,23 +726,29 @@ public void deletePendingTask(int sessionId, int taskId) throws NonRecoverableEx
             if (rs.next()) {
                 pendingStepId = rs.getInt(1);
             }
+            if (pendingStepId == null) {
+                throw new SQLException("No pending task " + oldTaskId + " in session " + sessionId);
+            }
 
             // Update the task id first
             updateTaskStmt = conn.prepareStatement(updateTaskSql);
             updateTaskStmt.setInt(1, newTaskId);
             updateTaskStmt.setInt(2, sessionId);
             updateTaskStmt.setInt(3, oldTaskId);
-            updateTaskStmt.executeUpdate();
+            if (updateTaskStmt.executeUpdate() != 1) {
+                throw new SQLException("Pending task changed during transition");
+            }
 
             // Re-point the pending step at the new step id and reset its state
-            if (pendingStepId != null) {
-                updateStepStmt = conn.prepareStatement(updateStepSql);
-                updateStepStmt.setInt(1, newStepId);
-                updateStepStmt.setBoolean(2, true);
-                updateStepStmt.setBoolean(3, false);
-                updateStepStmt.setInt(4, 0);
-                updateStepStmt.setInt(5, pendingStepId);
-                updateStepStmt.executeUpdate();
+            updateStepStmt = conn.prepareStatement(updateStepSql);
+            updateStepStmt.setInt(1, newStepId);
+            updateStepStmt.setBoolean(2, true);
+            updateStepStmt.setBoolean(3, false);
+            updateStepStmt.setInt(4, 0);
+            updateStepStmt.setInt(5, pendingStepId);
+            updateStepStmt.setInt(6, sessionId);
+            if (updateStepStmt.executeUpdate() != 1) {
+                throw new SQLException("No pending step " + pendingStepId + " in session " + sessionId);
             }
 
             conn.commit();

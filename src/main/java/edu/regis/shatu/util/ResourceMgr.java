@@ -165,9 +165,9 @@ public class ResourceMgr {
 						"' not found in the classpath");
 	    properties.load(strm);
 	} catch (FileNotFoundException e) {
-	    LOGGER.log(Level.ALL, "PropertyMgr-ERR_100: {0}", e.toString());
+	    LOGGER.log(Level.SEVERE, "PropertyMgr-ERR_100: {0}", e.toString());
 	} catch (IOException e) {
-	    LOGGER.log(Level.ALL, "PropertyMgr-ERR_101: {0}", e.toString());
+	    LOGGER.log(Level.SEVERE, "PropertyMgr-ERR_101: {0}", e.toString());
 	}
     }
 }

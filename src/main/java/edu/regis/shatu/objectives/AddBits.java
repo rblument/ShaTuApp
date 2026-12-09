@@ -9,6 +9,8 @@ import edu.regis.shatu.model.Student;
 import edu.regis.shatu.model.TutoringSession;
 import edu.regis.shatu.model.aol.BitOpExample;
 import edu.regis.shatu.model.aol.BitOpStep;
+import edu.regis.shatu.model.aol.Assessment;
+import edu.regis.shatu.model.aol.AssessmentLevel;
 import edu.regis.shatu.model.aol.ProblemType;
 import edu.regis.shatu.model.aol.StepSubType;
 import edu.regis.shatu.svc.TutorReply;
@@ -16,15 +18,21 @@ import edu.regis.shatu.svc.TutorReply;
 public class AddBits extends Objective {
 
     private static final int MAX_BITS_SIZE = 32;
+    private final Random random;
 
     public AddBits(Student student) {
+        this(student, new Random());
+    }
+
+    AddBits(Student student, Random random) {
         super(student);
+        this.random = random;
     }
 
     @Override
     public TutorReply hint(StepCompletion completion) {
         return genericHint(completion, KnowledgeComponentKind.ADD_BITS,
-                "Add the bits as if they were unsigned integers, discarding any overflow beyond 32 bits");
+                "Add the bits as unsigned integers, discarding any overflow beyond the problem's bit width");
     }
 
     /**
@@ -43,51 +51,46 @@ public class AddBits extends Objective {
      */
     @Override
     public TutorReply example(TutoringSession session, String jsonData) {
-        Random rnd = new Random();
-
         BitOpExample example = gson.fromJson(jsonData, BitOpExample.class);
-
-        int size = example.getPreSize(); // number of bits
-
+        if (example == null) {
+            return createError("Select a bit width between 1 and 32.", null);
+        }
+        int size = example.getPreSize();
+        if (size < 0 || size > MAX_BITS_SIZE) {
+            return createError("Select a bit width between 1 and 32.", null);
+        }
+        Assessment assessment = studentModel == null ? null
+                : studentModel.findAssessment(KnowledgeComponentKind.ADD_BITS.dbId());
+        AssessmentLevel level = assessment == null ? AssessmentLevel.NOT_STARTED : assessment.getAssessment();
         if (size == 0) {
-            // ToDo: The tutor should generate the string length and timeout
-            // based on the the current student model.
-            size = rnd.nextInt(MAX_BITS_SIZE - 1) + 1;
-            example.setTimeOut(600);
-
-        } else if (size > MAX_BITS_SIZE) {
-            // The student is requesting practice for a specific string length.
-            size = MAX_BITS_SIZE;
-            example.setTimeOut(0);
+            size = defaultWidth(level);
         }
-
         example.setPreSize(size);
+        example.setTimeOut(level == AssessmentLevel.NOT_STARTED || level == AssessmentLevel.VERY_LOW
+                || level == AssessmentLevel.LOW ? 600 : level == AssessmentLevel.MEDIUM ? 420 : 300);
 
-        int maxOperandVal = (int) Math.pow(2.0d, size) - 1; // e.g., 2^8 - 1 = 255
-
-        long operand1 = rnd.nextLong((maxOperandVal - 1) + 1);
+        long modulus = 1L << size; // 2^32 fits in a long, unlike an int.
+        long operand1 = random.nextLong(modulus);
         example.setOperand1Val(operand1);
-
-        long operand2 = rnd.nextLong((maxOperandVal - 1) + 1);
+        long operand2 = random.nextLong(modulus);
         example.setOperand2Val(operand2);
-
-        // This is Mod size arithmetic
         example.setPostSize(size);
-        long result = ((long) operand1) + ((long) operand2);
-
-        if (result > maxOperandVal) {
-            result = result % (maxOperandVal + 1);
-        }
-
-        example.setResultVal(result);
+        example.setResultVal((operand1 + operand2) % modulus);
 
         BitOpStep subStep = new BitOpStep();
         subStep.setExample(example);
-        // ToDo: multistep should be determined by the student model.
-        subStep.setMultiStep(rnd.nextBoolean());
+        subStep.setMultiStep(level == AssessmentLevel.NOT_STARTED || level == AssessmentLevel.VERY_LOW
+                || level == AssessmentLevel.LOW || level == AssessmentLevel.MEDIUM);
 
         return genericExample(subStep, StepSubType.ADD_BITS, ProblemType.ADD_BITS, KnowledgeComponentKind.ADD_BITS,
-                "addition modulo 2^256 the bits in the two operands");
+                "Add two binary words modulo 2^" + size);
+    }
+
+    private int defaultWidth(AssessmentLevel level) {
+        if (level == AssessmentLevel.HIGH) return 16;
+        if (level == AssessmentLevel.VERY_HIGH || level == AssessmentLevel.COMPLETED) return 32;
+        if (level == AssessmentLevel.MEDIUM || level == AssessmentLevel.IN_PROGRESS) return 8;
+        return 4;
     }
 
     /**
