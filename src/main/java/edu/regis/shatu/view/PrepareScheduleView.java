@@ -445,4 +445,9 @@ public class PrepareScheduleView extends UserRequestView { // implements ActionL
         ex.setData(gson.toJson(next));
         return ex;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.PREPARE;
+    }
 }

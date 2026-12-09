@@ -350,6 +350,15 @@ public class RotateView extends UserRequestView implements KeyListener {
     @Override
     public void setCurrentTask(PendingTask task) {
         this.model.addCurrentTask(task);
-        updateView();
+        try {
+            updateView();
+        } finally {
+            disableCheckAndHintForOtherStep();
+        }
+    }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.ROTATE_BITS;
     }
 }

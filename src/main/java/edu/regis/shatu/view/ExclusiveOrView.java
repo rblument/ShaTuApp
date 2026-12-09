@@ -588,4 +588,9 @@ public class ExclusiveOrView extends UserRequestView implements KeyListener {
 
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.XOR;
+    }
 }

@@ -524,6 +524,15 @@ public class ShaOneView extends UserRequestView implements KeyListener { //imple
     @Override
     public void setCurrentTask(PendingTask task) {
         this.model.addCurrentTask(task);
-        updateView();
+        try {
+            updateView();
+        } finally {
+            disableCheckAndHintForOtherStep();
+        }
+    }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.SHA_ONE;
     }
 }

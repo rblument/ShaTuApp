@@ -716,4 +716,9 @@ public class CompressionCanvasView extends UserRequestView implements ActionList
 
         return step;
     }
+
+    @Override
+    protected StepSelection getStepSelection() {
+        return StepSelection.COMPRESS;
+    }
 }
