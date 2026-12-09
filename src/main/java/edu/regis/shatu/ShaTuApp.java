@@ -24,6 +24,7 @@ import java.util.logging.LogManager;
 import java.util.logging.Logger;
 
 import edu.regis.shatu.svc.ShaTuServer;
+import edu.regis.shatu.util.ErrorLogFile;
 import edu.regis.shatu.util.ResourceMgr;
 import edu.regis.shatu.view.MainFrame;
 
@@ -80,6 +81,14 @@ public class ShaTuApp {
             LOGGER.severe(e.getMessage());
         }      
         
+        // Keep the warnings and errors in a size limited log file (SRS 3.4).
+        // This comes after the configuration is read, which removes any handler
+        // added earlier, and before the properties are loaded so that a missing
+        // properties file is logged to the file as well.
+        if (ErrorLogFile.install()) {
+            LOGGER.log(Level.INFO, "Writing errors to {0}", ErrorLogFile.defaultDirectory());
+        }
+
         // Initializes the application properties from, which also sets the locale.
         ResourceMgr.instance();
         
