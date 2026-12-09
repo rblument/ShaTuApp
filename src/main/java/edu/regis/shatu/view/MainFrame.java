@@ -99,9 +99,10 @@ public class MainFrame extends JFrame implements WindowListener {
     
     /**
      * The number of consecutive illegal passwords attempted by the current
-     * user attempting to login (see MAX_SIGNIN_ATTEMPTS).
+     * user attempting to login (see MAX_SIGNIN_ATTEMPTS). It starts over
+     * after a good sign-in (see setModel()).
      */
-    protected int signInAttempts = 0;
+    private final SignInAttempts signInAttempts = new SignInAttempts(MAX_SIGNIN_ATTEMPTS);
 
     /** Timer for inactivity tracking. */
     private Timer inactivityTimer;
@@ -157,6 +158,9 @@ public class MainFrame extends JFrame implements WindowListener {
         }
 
         this.model = model;
+
+        // A good sign-in ends the run of consecutive wrong passwords.
+        signInAttempts.reset();
 
         // Distribute the session model to session-specific views
         tutorSessionView.setModel(model); 
@@ -277,11 +281,10 @@ public class MainFrame extends JFrame implements WindowListener {
      * of the number of user attempts thus far.
      */
     public void invalidPass() {
-        if (signInAttempts < MAX_SIGNIN_ATTEMPTS) {
+        if (!signInAttempts.isExhausted()) {
            
-            signInAttempts++;
             String msg = "Invalid Password attempt " + 
-                         String.valueOf(signInAttempts) + " of " + 
+                         String.valueOf(signInAttempts.recordWrongPassword()) + " of " + 
                          MAX_SIGNIN_ATTEMPTS;
             
             JOptionPane.showMessageDialog(this, msg, "SignIn Error", JOptionPane.ERROR_MESSAGE);
