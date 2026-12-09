@@ -52,6 +52,11 @@ import edu.regis.shatu.model.aol.TaskKind;
 import edu.regis.shatu.model.aol.Timeout;
 import edu.regis.shatu.model.steps.AddOneStep;
 import edu.regis.shatu.model.steps.InformationStep;
+import edu.regis.shatu.model.steps.Pad0Step;
+import edu.regis.shatu.model.steps.MessageLenStep;
+import edu.regis.shatu.model.steps.MessageLengthEncoding;
+import edu.regis.shatu.model.steps.PrepScheduleStep;
+import edu.regis.shatu.model.steps.InitVarStep;
 import edu.regis.shatu.model.steps.Step;
 import edu.regis.shatu.svc.ProblemSvc;
 import java.util.ArrayList;
@@ -118,7 +123,7 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 problem.setSequenceIndex(rs.getInt("SequenceIndex"));
                 problem.setMessageToHash(rs.getString("Message"));
                              
-                problem.setTasks(retrieveTasks(id, conn));
+                problem.setTasks(retrieveTasks(id, problem.getMessageToHash(), conn));
                 
                 return problem;
 
@@ -222,9 +227,10 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      * @param parent &lt;Unit> // ToDo is this always true?
      * @return a Task list.
      */
-    private ArrayList<Task> retrieveTasks(int problemId, Connection conn) throws NonRecoverableException {
+    private ArrayList<Task> retrieveTasks(int problemId, String message, Connection conn) throws NonRecoverableException {
         final String sql = 
-                "SELECT Id, Title, Description, Kind, SequenceIndex, ExampleType FROM Task WHERE ProblemId = ? ";
+                "SELECT Id, Title, Description, Kind, SequenceIndex, ExampleType FROM Task "
+                + "WHERE ProblemId = ? ORDER BY SequenceIndex, Id";
 
         ArrayList<Task> tasks = new ArrayList<>();
 
@@ -245,11 +251,15 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 task.setSequenceIndex(rs.getInt("SequenceIndex"));
                 task.setType(ProblemType.valueOf(rs.getString("ExampleType")));
 
-                tasks.add(task);    // Should this line go after task.setSteps()?
-                
-                task.setSteps(retrieveSteps(task.getId(), conn));
-
-                // ToDo: retrieve exercising locations
+                task.setSteps(retrieveSteps(task.getId(), message, conn));
+                for (Step step : task.getSteps()) {
+                    for (Integer componentId : step.getExercisedComponentIds()) {
+                        if (!task.getExercisedComponentIds().contains(componentId)) {
+                            task.addExercisedComponentId(componentId);
+                        }
+                    }
+                }
+                tasks.add(task);
             }
 
             return tasks;
@@ -270,10 +280,11 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      *                 method.
      * @return a List of Step elements, may be empty.
      */
-    private ArrayList<Step> retrieveSteps(int taskId, Connection conn)
+    private ArrayList<Step> retrieveSteps(int taskId, String message, Connection conn)
             throws NonRecoverableException {
         final String sql =
-                "SELECT Id, Title, Description, SequenceIndex, StepSubType, SubTypeId, TimeoutId FROM Step WHERE TaskId = ?";
+                "SELECT Id, Title, Description, SequenceIndex, ExercisedComponentId, StepSubType, "
+                + "SubTypeId, TimeoutId FROM Step WHERE TaskId = ? ORDER BY SequenceIndex, Id";
 
         ArrayList<Step> steps = new ArrayList<>();
 
@@ -295,8 +306,13 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
                 step.setTitle(rs.getString("Title"));           
                 step.setDescription(rs.getString("Description"));      
                 step.setTimeout(retrieveTimeout(rs.getInt("TimeoutId"), conn));
+                int componentId = rs.getInt("ExercisedComponentId");
+                if (!rs.wasNull()) {
+                    step.addExercisedComponentId(componentId);
+                }
                 
-                String stepData = extractStepSubTypeData(subType, subTypeId, conn);
+                String stepData = extractStepSubTypeData(subType, subTypeId, message,
+                        rs.getInt("SequenceIndex"), conn);
                 
                 // Convert raw text to JSON for INFO_MESSAGE
                 if (subType == StepSubType.INFO_MESSAGE && stepData != null && !stepData.isEmpty()) {
@@ -359,11 +375,9 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
     }
     
     
-    private String extractEncodeAsciiData(Connection conn) throws NonRecoverableException {
+    private String extractEncodeAsciiData(String question) throws NonRecoverableException {
         try {
             EncodeAsciiStep step = new EncodeAsciiStep();
-
-            String question = "Regis Computer Science Rocks!";
             step.setQuestion(question);
 
             StringBuilder binary = new StringBuilder();
@@ -383,10 +397,8 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
     }
 
 
-    private String extractAddOneBitData(Connection conn) throws NonRecoverableException {
+    private String extractAddOneBitData(String question) throws NonRecoverableException {
         AddOneStep step = new AddOneStep();
-
-        String question = "Regis Computer Science Rocks!";
         step.setQuestion(question);
         step.setMessageLength(question.length());
         step.setResult(addOneBitAnswer(question));
@@ -412,53 +424,71 @@ public class ProblemDAO extends MySqlDAO implements ProblemSvc {
      * @param subTypeId index into the appropriate table determined by subType
      * @return
      */
-    private String extractStepSubTypeData(StepSubType subType, int subTypeId, Connection conn)
-            throws NonRecoverableException {
+    private String extractStepSubTypeData(StepSubType subType, int subTypeId, String message,
+            int sequenceIndex, Connection conn) throws NonRecoverableException {
         switch (subType) {
             case INFO_MESSAGE:
                 return extractInfoMsgData(subTypeId, conn);
-            case GUI_ACTION:
-                return ""; // TBD
-            case ENCODE_BINARY:
-                return ""; // TBD
-            case ENCODE_HEX:
-                return ""; // TBD
             case ENCODE_ASCII:
-                return extractEncodeAsciiData(conn);
             case ADD_ONE_BIT:
-                return extractAddOneBitData(conn);
             case PAD_ZEROS:
-                return ""; // TBD
             case ADD_MSG_LENGTH:
-                return ""; // TBD
-            case PREPARE_SCHEDULE:
-                return ""; // TBD
-            case INITIALIZE_VARS:
-                return ""; // TBD
-            case COMPRESS_ROUND:
-                return ""; // TBD
-            case ROTATE_BITS:
-                return ""; // TBD
-            case SHIFT_BITS:
-                return ""; // TBD
-            case XOR_BITS:
-                return ""; // TBD
-            case ADD_BITS:
-                return ""; // TBD
-            case MAJORITY_FUNCTION:
-                return ""; // TBD
-            case CHOICE_FUNCTION:
-                return ""; // TBD
-            case STEP_COMPLETION_REPLY:
-                return ""; // TBD
-            case REQUEST_HINT:
-                return ""; // TBD
-            case SHA_ONE:
-                return "";
-            case SHA_ZERO:
-                return "";
+                if (message == null || message.isEmpty()) {
+                    throw new InconsistentDBException("ProblemDAO-ERR-15 A " + subType.name()
+                            + " step needs the message of its problem, which has none");
+                }
+                return extractMessageStepData(subType, message);
             default:
-                return "";
+                return extractOtherStepData(subType, message, sequenceIndex);
+        }
+    }
+
+    /** The question of a step whose question is the problem's message itself. */
+    private String extractMessageStepData(StepSubType subType, String message) throws NonRecoverableException {
+        switch (subType) {
+            case ENCODE_ASCII:
+                return extractEncodeAsciiData(message);
+            case ADD_ONE_BIT:
+                return extractAddOneBitData(message);
+            case PAD_ZEROS:
+                Pad0Step pad = new Pad0Step();
+                pad.setQuestion(message);
+                pad.setMessageLength(message.length());
+                pad.setResult(Integer.toString(Math.floorMod(448 - (8 * message.length() + 1), 512)));
+                return gson.toJson(pad);
+            default: // ADD_MSG_LENGTH
+                MessageLenStep length = new MessageLenStep();
+                length.setQuestion(message);
+                length.setMessageLength(message.length());
+                length.setResult(MessageLengthEncoding.practiceAnswer(message.length()));
+                length.setLengthBits64(MessageLengthEncoding.lengthBits64(message.length()));
+                return gson.toJson(length);
+        }
+    }
+
+    /** The question of the other practice steps, or an error if the type has none. */
+    private String extractOtherStepData(StepSubType subType, String message, int sequenceIndex)
+            throws NonRecoverableException {
+        switch (subType) {
+            case PREPARE_SCHEDULE:
+                return gson.toJson(new PrepScheduleStep());
+            case INITIALIZE_VARS:
+                return gson.toJson(new InitVarStep());
+            default:
+                // The remaining practice steps have a question made from the message
+                if (SavedQuestions.supports(subType)) {
+                    try {
+                        return SavedQuestions.load(subType, message, sequenceIndex, gson);
+                    } catch (IllegalArgumentException e) {
+                        throw new InconsistentDBException("ProblemDAO-ERR-13 Unable to load the "
+                                + subType.name() + " step: " + e.getMessage(), e);
+                    }
+                }
+
+                // Not a practice step, e.g., a hint or a reply, so a Step of this type
+                // can't be saved with a question. Don't hand the tutor a step with no data.
+                throw new InconsistentDBException("ProblemDAO-ERR-14 No data loader for step type "
+                        + subType.name() + ", which can't be a saved practice step");
         }
     }
 

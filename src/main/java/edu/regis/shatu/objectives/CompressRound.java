@@ -1,98 +1,76 @@
 package edu.regis.shatu.objectives;
 
-import edu.regis.shatu.err.NonRecoverableException;
-import edu.regis.shatu.model.Hint;
+import java.util.Random;
+
 import edu.regis.shatu.model.KnowledgeComponentKind;
 import edu.regis.shatu.model.StepCompletion;
 import edu.regis.shatu.model.Student;
-import edu.regis.shatu.model.StudentModelFieldKind;
 import edu.regis.shatu.model.TutoringSession;
-import edu.regis.shatu.model.aol.Assessment;
-import edu.regis.shatu.model.aol.PendingStep;
 import edu.regis.shatu.model.aol.ProblemType;
 import edu.regis.shatu.model.aol.StepSubType;
-import edu.regis.shatu.model.aol.Timeout;
 import edu.regis.shatu.model.steps.CompressRoundStep;
-import edu.regis.shatu.model.steps.Step;
-import edu.regis.shatu.model.steps.StepCompletionReply;
-import edu.regis.shatu.svc.ServiceFactory;
-import edu.regis.shatu.svc.StudentModelSvc;
 import edu.regis.shatu.svc.TutorReply;
 
+/** Practice the two temporary words of the first SHA-256 compression round. */
 public class CompressRound extends Objective {
+    private final Random random;
+
     public CompressRound(Student student) {
+        this(student, new Random());
+    }
+
+    CompressRound(Student student, Random random) {
         super(student);
+        this.random = random;
     }
 
     @Override
     public TutorReply hint(StepCompletion completion) {
-        System.out.println("Tutor hintCompressRound");
-
-        StepCompletionReply stepReply = new StepCompletionReply();
-
-        stepReply.setIsCorrect(false);
-        stepReply.setIsRepeatStep(true);
-        stepReply.setIsNewStep(false);
-        stepReply.setIsNewTask(false);
-        stepReply.setIsNextStep(false);
-
-        Hint hintOne = new Hint();
-        hintOne.setId(0);
-        hintOne.setText("Perform the main compression function for this round");
-
-        Hint hintTwo = new Hint();
-        hintTwo.setId(1);
-        hintTwo.setText("Use the schedule word and round constant for this round");
-
-        Step step = completion.getStep();
-        step.addHint(hintOne);
-        step.addHint(hintTwo);
-
-        step.setSubType(StepSubType.REQUEST_HINT);
-        Timeout timeout = new Timeout("Complete Step", 0, ":No-Op", "Exceed time");
-        step.setTimeout(timeout);
-        step.setData(gson.toJson(stepReply));
-
-        PendingStep pendingStep = new PendingStep(step);
-        pendingStep.setCurrentHintIndex(0);
-        pendingStep.setNotifyTutor(true);
-        pendingStep.setIsCompleted(false);
-
-        TutorReply reply = new TutorReply(":Success");
-        reply.setData(gson.toJson(pendingStep));
-
-        // Update the assessment data and save it to the database.
-        int dbId = KnowledgeComponentKind.fromString("Compress Round").dbId();
-        Assessment assessment = studentModel.findAssessment(dbId);
-        assessment.incrementHints();
-
-        try {
-            StudentModelSvc modelSvc = ServiceFactory.findStudentModelSvc();
-            modelSvc.updateAssessment(studentModel, assessment, StudentModelFieldKind.HINTS);
-
-        } catch (NonRecoverableException ex) {
-            return createError("Unknown error", ex);
-        }
-
-        return reply;
+        return genericHint(completion, KnowledgeComponentKind.COMPRESS_ROUND,
+                "For round 0, T1 = h + Σ1(e) + Ch(e,f,g) + K0 + W0 and "
+                + "T2 = Σ0(a) + Maj(a,b,c). Keep only the low 32 bits of each sum.");
     }
 
-    /**
-     * Handles client requests for a new compress round example.
-     *
-     * @return a TutorReply
-     */
     @Override
     public TutorReply example(TutoringSession session, String jsonData) {
-        CompressRoundStep subStep = gson.fromJson(jsonData, CompressRoundStep.class);
-
-        return genericExample(subStep, StepSubType.COMPRESS_ROUND, ProblemType.COMPRESS_ROUND,
-                KnowledgeComponentKind.COMPRESS_ROUND, "Data chunks are compressed repeatedly");
+        // The inputs and the expected T1 and T2 of round 0, for a random schedule word
+        CompressRoundStep step = CompressRoundStep.firstRound(random.nextInt());
+        return genericExample(step, StepSubType.COMPRESS_ROUND, ProblemType.COMPRESS_ROUND,
+                KnowledgeComponentKind.COMPRESS_ROUND, "Compute T1 and T2 for the first SHA-256 compression round");
     }
 
     @Override
     public TutorReply completeStep(StepCompletion completion) {
-        return genericComplete("true", "true", KnowledgeComponentKind.COMPRESS_ROUND);
+        CompressRoundStep submitted;
+        try {
+            submitted = gson.fromJson(completion.getData(), CompressRoundStep.class);
+        } catch (RuntimeException ex) {
+            return createError("Request a compression round example before checking an answer.", ex);
+        }
+        if (submitted == null || !submitted.hasFirstRoundInputs()) {
+            return createError("Request a compression round example before checking an answer.", null);
+        }
+        String[] expected = temporaryWords(submitted);
+        String actual = normalizedHex(submitted.getStudentT1()) + ":" + normalizedHex(submitted.getStudentT2());
+        return genericComplete(expected[0] + ":" + expected[1], actual,
+                KnowledgeComponentKind.COMPRESS_ROUND);
     }
 
+    /**
+     * The expected T1 and T2 of the given round, which are always worked out
+     * from its inputs and never read from the expected outputs in the step.
+     *
+     * @param step the round
+     * @return T1 and T2 as 8 hex digits each
+     */
+    static String[] temporaryWords(CompressRoundStep step) {
+        return new String[] {CompressRoundStep.toHex(step.calculateT1()), CompressRoundStep.toHex(step.calculateT2())};
+    }
+
+    private static String normalizedHex(String answer) {
+        if (answer == null) return "";
+        String value = answer.trim().replaceFirst("(?i)^0x", "");
+        if (!value.matches("(?i)[0-9a-f]{1,8}")) return "";
+        return "0".repeat(8 - value.length()) + value.toLowerCase(java.util.Locale.ROOT);
+    }
 }
