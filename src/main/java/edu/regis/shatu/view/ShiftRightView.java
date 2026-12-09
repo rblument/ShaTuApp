@@ -371,7 +371,6 @@ public class ShiftRightView extends UserRequestView implements KeyListener {
 
         Step step = model.currentTask().getCurrentStep().getStep();
         System.out.println("Current Step: " + step.getSubType());
-        System.out.println(" Data: " + step.getData());
 
         // If we got here by the user selecting this step/view, the current
         // task could be anything.

@@ -250,7 +250,6 @@ public abstract class MySqlDAO {
      * @throws SQLException
      */
     static PreparedStatement sqlTypeCoerce(Object obj, PreparedStatement stmt) throws SQLException {
-        System.out.println("Obj: " + obj);
         if (obj instanceof String) {
             System.out.println("HERE");
             stmt.setString(1, obj.toString());

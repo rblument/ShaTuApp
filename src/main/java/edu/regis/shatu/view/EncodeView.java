@@ -503,7 +503,6 @@ public class EncodeView extends UserRequestView {
             if (step.getSubType() == StepSubType.ENCODE_ASCII) {
 
                 String stepData = step.getData();
-                System.out.println("[EncodeView.java] - [updateView] - raw step data=" + stepData);
 
                 EncodeAsciiStep newEncodeAscii = null;
 
@@ -716,9 +715,6 @@ public class EncodeView extends UserRequestView {
         //added print statements for better checking
         System.out.println("EncodeView.stepCompletion called");
         System.out.println("currentStep subtype=" + currentStep.getSubType());
-        System.out.println("question=" + completedStep.getQuestion());
-        System.out.println("result=" + completedStep.getResult());
-        System.out.println("ascii userResponse=" + userResponse);
         
         return step;
     }

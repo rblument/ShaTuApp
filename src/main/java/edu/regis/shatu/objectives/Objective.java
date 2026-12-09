@@ -327,7 +327,6 @@ abstract public class Objective {
         stepReply.setStudentAnswer(studentAnswer);
 
         if (studentAnswer.equals(correctAnswer)) { // User was correct
-            System.out.println("Answer was correct, correct if branch taken."); // Error checking
             stepReply.setIsCorrect(true);
             stepReply.setIsRepeatStep(false);
             stepReply.setIsNewStep(true);
@@ -351,7 +350,6 @@ abstract public class Objective {
 
             if (assessment.getAssessment() == AssessmentLevel.COMPLETED) {
                 stepReply.setIsNewTask(true);
-                System.out.println("%%%%%%%%%%% Next Task Recommended");
             } else {
                 stepReply.setIsNewTask(false);
             }
@@ -366,7 +364,6 @@ abstract public class Objective {
             }
 
         } else { // User was wrong
-            System.out.println("Answer was not correct, else branch taken."); // Error checking
             stepReply.setIsCorrect(false);
             stepReply.setIsRepeatStep(true);
             stepReply.setIsNewStep(false);

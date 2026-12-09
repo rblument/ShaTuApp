@@ -14,6 +14,7 @@ package edu.regis.shatu.view.act;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.google.gson.Gson;
@@ -130,7 +131,7 @@ public class NewExampleAction extends ShaTuGuiAction {
                     exView.setCurrentTask(gson.fromJson(reply.getData(), PendingTask.class));
             }
         } catch (IllegalArgException e) {
-            System.out.println("Illegal arg exception " + e);
+            LOGGER.log(Level.WARNING, "Could not complete the new example request.", e);
         } catch (IllegalArgumentException e) {
             MainFrame.instance().displayError(e.getMessage());
         }

@@ -27,6 +27,8 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 
 import edu.regis.shatu.dao.DeveloperModeDAO;
@@ -73,6 +75,11 @@ import edu.regis.shatu.svc.TutorReply;
  * @author Ryley MacLagan, Rickb, Cameron Brucher
  */
 public class DashboardPanel extends JPanel {
+
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(DashboardPanel.class.getName());
 
     private TutoringSession model; // Reference to current tutoringSession
     private static final boolean welcome = false;
@@ -154,8 +161,6 @@ public class DashboardPanel extends JPanel {
             // TutoringMode dashboardMode = TutoringMode.TEACH_ONE;
 
             TutoringMode dashboardMode = model.getStudent().getStudentModel().getTutoringMode();
-
-            System.out.println("[DashboardPanel.setModel] dashboardMode=" + dashboardMode);
 
             switch (dashboardMode) {
                 case SEE_ONE -> enableModeButtons(true, false, false);
@@ -308,7 +313,7 @@ public class DashboardPanel extends JPanel {
                 }
             }
         } catch (Exception e) { // ToDo: Catch specific exception.
-            System.err.println("Error Loading Lessons: " + e.getMessage());
+            LOGGER.log(Level.WARNING, "Could not load the lessons.", e);
         }
 
     }
@@ -933,7 +938,7 @@ public class DashboardPanel extends JPanel {
                 MainFrame.instance().displayError(reply.getErrorMessage());
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not load the requested lesson.", e);
         }
     }
 
