@@ -93,6 +93,33 @@ public class ShaTuServer implements Runnable {
     }
 
     /**
+     * Opens the server socket on this server's port. Call it before starting
+     * the thread that runs this server, so the code that starts the server finds
+     * out when the port is already in use. Does nothing if the socket is already
+     * open, and run() calls it too, so a server that is only run still works.
+     *
+     * @throws IOException if the socket cannot be opened, for example when
+     * another program or another copy of ShaTu is using the port
+     */
+    public void bind() throws IOException {
+        if (server == null) {
+            server = new ServerSocket(port);
+        }
+    }
+
+    /**
+     * Closes the server socket, which ends run(). Does nothing if the socket
+     * was never opened.
+     *
+     * @throws IOException if the socket cannot be closed
+     */
+    public void close() throws IOException {
+        if (server != null) {
+            server.close();
+        }
+    }
+
+    /**
      * Create a server socket that waits for connection requests from a client,
      * which are handled by spawning a new ShaTuConnection, with an associated
      * new ShaTu tutor, that handles all subsequent communication between the 
@@ -101,14 +128,18 @@ public class ShaTuServer implements Runnable {
     @Override
     public void run() {
         try {
-            server = new ServerSocket(port);
+            bind();
 
             while (true) {
                 new ShaTuConnection(server.accept()).run();
             }
 
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "EncryptionServer.run()", e);
+            if (server != null && server.isClosed()) {
+                LOGGER.info("ShaTu server closed.");
+            } else {
+                LOGGER.log(Level.SEVERE, "EncryptionServer.run()", e);
+            }
         }
     }
 
