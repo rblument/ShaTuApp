@@ -30,6 +30,18 @@ public enum KnowledgeComponentKind {
      ASCII_ENCODE("ASCII Encode", 100),
      
     /**
+     * Converting a number to hexadecimal, or from hexadecimal to decimal
+     * (database id 101, called Encode Hex on the dashboard).
+     */
+     HEX_CONVERSION("Encode Hex", 101),
+
+    /**
+     * Converting a number to binary, or from binary to decimal (database id
+     * 102, called Binary Hex on the dashboard).
+     */
+     BINARY_CONVERSION("Binary Hex", 102),
+
+    /**
      * Define the corresponding database id for this knowledge component.
      */
      ADD_ONE_BIT("Add One Bit", 110),

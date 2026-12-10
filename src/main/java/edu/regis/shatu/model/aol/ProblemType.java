@@ -58,7 +58,25 @@ public enum ProblemType {
     
     STEP_COMPLETION_REPLY("Step Completion Reply"),
     
-    REQUEST_HINT("Request Hint");
+    REQUEST_HINT("Request Hint"),
+
+    /**
+     * A request to convert a number between decimal, hexadecimal and binary
+     * where the answer counts for the Encode Hex lesson.
+     *
+     * Data: a NumberConvertStep that may name the direction of the conversion.
+     * These two constants stay after the others, because the tutor picks the
+     * next problem type by going through the constants in order.
+     */
+    HEX_CONVERT("Encode Hex"),
+
+    /**
+     * A request to convert a number between decimal, hexadecimal and binary
+     * where the answer counts for the Binary Hex lesson.
+     *
+     * Data: a NumberConvertStep that may name the direction of the conversion.
+     */
+    BINARY_CONVERT("Binary Hex");
     
      /**
      * The name used by the server to identify this request.

@@ -36,14 +36,18 @@ public enum StepSubType {
     GUI_ACTION("GUI Action", null),
     
     /**
-     * A request to encode a number as binary digits
+     * A request to convert a number between decimal, hexadecimal and binary
+     * whose answer counts for Binary Hex. It is shown on the Convert Numbers
+     * screen.
      */
-    ENCODE_BINARY("Encode Binary",StepSelection.ENCODE),
+    ENCODE_BINARY("Encode Binary",StepSelection.NUMBER_CONVERT),
     
     /**
-     * A request to encode a number as hexadecimal digits.
+     * A request to convert a number between decimal, hexadecimal and binary
+     * whose answer counts for Encode Hex. It is shown on the Convert Numbers
+     * screen.
      */
-    ENCODE_HEX("Encode Hex",StepSelection.ENCODE),
+    ENCODE_HEX("Encode Hex",StepSelection.NUMBER_CONVERT),
     
     /**
      * Represents a request to 

@@ -24,6 +24,11 @@ public enum StepSelection {
      */
     ENCODE("Encode as ASCII"), 
 
+    /**
+     * Convert a number between decimal, hexadecimal and binary.
+     */
+    NUMBER_CONVERT("Convert Numbers"),
+
     ADD1("Add '1' bit"), 
     
     PAD("Pad with '0's"), 

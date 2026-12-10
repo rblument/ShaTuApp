@@ -788,8 +788,14 @@ public class DashboardPanel extends JPanel {
 
         String lesson = lessonName.trim().toLowerCase();
 
-        if (lesson.contains("encode ascii") || lesson.contains("encode hex") || lesson.contains("binary hex")) {
+        if (lesson.contains("encode ascii")) {
             return ProblemType.ASCII_ENCODE;
+        }
+        if (lesson.contains("encode hex")) {
+            return ProblemType.HEX_CONVERT;
+        }
+        if (lesson.contains("binary hex")) {
+            return ProblemType.BINARY_CONVERT;
         }
         if (lesson.contains("add one bit")) {
             return ProblemType.ADD_ONE_BIT;
@@ -847,8 +853,11 @@ public class DashboardPanel extends JPanel {
         if (lesson.contains("information message")) {
             return StepSelection.OVERVIEW;
         }
-        if (lesson.contains("encode ascii") || lesson.contains("encode hex") || lesson.contains("binary hex")) {
+        if (lesson.contains("encode ascii")) {
             return StepSelection.ENCODE;
+        }
+        if (lesson.contains("encode hex") || lesson.contains("binary hex")) {
+            return StepSelection.NUMBER_CONVERT;
         }
         if (lesson.contains("add one bit")) {
             return StepSelection.ADD1;

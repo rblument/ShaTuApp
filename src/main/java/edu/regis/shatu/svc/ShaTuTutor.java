@@ -1251,6 +1251,9 @@ public class ShaTuTutor implements TutorSvc {
                 return new ShaZero(student);
             case SHA_ONE:
                 return new ShaOne(student);
+            case HEX_CONVERT:
+            case BINARY_CONVERT:
+                return new NumberConvert(student, problemType);
             default:
                 System.out.println("ShaUnknown new example request: " + problemType);
                 return null;
@@ -1266,7 +1269,9 @@ public class ShaTuTutor implements TutorSvc {
     private ProblemType convertStepToProblemType(StepSubType stepType) {
         switch (stepType) {
             case ENCODE_BINARY:
+                return ProblemType.BINARY_CONVERT;
             case ENCODE_HEX:
+                return ProblemType.HEX_CONVERT;
             case ENCODE_ASCII:
                 return ProblemType.ASCII_ENCODE;
             case ADD_ONE_BIT:
@@ -1346,6 +1351,10 @@ public class ShaTuTutor implements TutorSvc {
                 return KnowledgeComponentKind.SHA_ZERO;
             case SHA_ONE:
                 return KnowledgeComponentKind.SHA_ONE;
+            case HEX_CONVERT:
+                return KnowledgeComponentKind.HEX_CONVERSION;
+            case BINARY_CONVERT:
+                return KnowledgeComponentKind.BINARY_CONVERSION;
             default:
                 return null;
         }

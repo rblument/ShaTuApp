@@ -100,10 +100,13 @@ public class StepSelectorView extends GPanel {
         addc(label, 0, 0, 1, 1, 1.0, 1.0,
                 GridBagConstraints.CENTER, GridBagConstraints.NONE,
                 5, 5, 5, 5);
-        addc(createPreprocessingPanel(), 0, 1, 1, 1, 1.0, 0.0,
+        addc(createNumberPanel(), 0, 1, 1, 1, 1.0, 0.0,
                 GridBagConstraints.CENTER, GridBagConstraints.HORIZONTAL,
                 5, 5, 5, 5);
-        addc(createHashCompPanel(), 0, 2, 1, 1, 1.0, 0.0,
+        addc(createPreprocessingPanel(), 0, 2, 1, 1, 1.0, 0.0,
+                GridBagConstraints.CENTER, GridBagConstraints.HORIZONTAL,
+                5, 5, 5, 5);
+        addc(createHashCompPanel(), 0, 3, 1, 1, 1.0, 0.0,
                 GridBagConstraints.CENTER, GridBagConstraints.HORIZONTAL,
                 5, 5, 5, 5);
     }
@@ -193,6 +196,24 @@ public class StepSelectorView extends GPanel {
         return panel;
     }
     
+    /**
+     * Create and layout the panel with the Convert Numbers entry, which is
+     * shown above the pre-processing panel.
+     *
+     * @return the number conversion GPanel
+     */
+    private GPanel createNumberPanel() {
+        GPanel panel = new GPanel();
+
+        panel.setBackground(REGIS_BLUE);
+        panel.setBorder(BorderFactory.createLineBorder(Color.BLACK));
+
+        panel.addc(updateStepLabel(StepSelection.NUMBER_CONVERT), 0, 0, 1, 1, 1.0, 0.0,
+                GridBagConstraints.CENTER, GridBagConstraints.HORIZONTAL,
+                5, 5, 5, 5);
+        return panel;
+    }
+
     /**
     * Creates a JLabel for a step with assessment status appended.
     */
