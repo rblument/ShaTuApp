@@ -127,7 +127,6 @@ public class Assessment extends Model {
      */
     public void incrementHints() {
         hints++;
-        System.out.println("Hints incremented to " + hints);
     }
 
     public int getCorrectAnswersRequested() {

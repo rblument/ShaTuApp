@@ -99,7 +99,6 @@ public class SessionDAO extends MySqlDAO implements SessionSvc, CRUD<TutoringSes
         } catch (SQLException e) {
             throw new NonRecoverableException("SessionDAO-ERR-1", e);
         } finally {
-            System.out.println("session id after insert = " + session.getId());
             System.out.println("session task count = " + session.getTasks().size());
             System.out.println("problem task count = " + session.getProblem().getTasks().size());
             close(conn, stmt);
@@ -414,10 +413,6 @@ public class SessionDAO extends MySqlDAO implements SessionSvc, CRUD<TutoringSes
 
             conn.commit();
 
-            System.out.println("addPendingTask inserted sessionId=" + sessionId);
-            System.out.println("addPendingTask inserted taskId=" + task.getId());
-            System.out.println("addPendingTask inserted pendingStepId=" + pendingStepId);
-
         } catch (SQLException e) {
             try {
                 if (conn != null) conn.rollback();
@@ -470,7 +465,6 @@ public class SessionDAO extends MySqlDAO implements SessionSvc, CRUD<TutoringSes
         } catch (SQLException e) {
             throw new NonRecoverableException("SessionDAO-ERR-7", e);
         } finally {
-            System.out.println("createPendingTasks sessionId=" + session.getId());
             System.out.println("createPendingTasks taskCount=" + session.getTasks().size());
             close(stmt);
         }
@@ -563,7 +557,6 @@ public class SessionDAO extends MySqlDAO implements SessionSvc, CRUD<TutoringSes
             stmt.setInt(1, sessionId);
 
             System.out.println("=== retrievePendingTasks START ===");
-            System.out.println("sessionId=" + sessionId);
             System.out.println("problem=" + (session.getProblem() != null ? session.getProblem().getTitle() : "NULL"));
 
             ResultSet rs = stmt.executeQuery();
@@ -574,9 +567,6 @@ public class SessionDAO extends MySqlDAO implements SessionSvc, CRUD<TutoringSes
                 rowCount++;
 
                 taskId = rs.getInt("TaskId");
-
-                System.out.println("retrieved pending taskId=" + taskId);
-                System.out.println("retrieved pending stepId=" + rs.getInt("PendingStepId"));
 
                 Task task = session.getProblem().findTaskById(taskId);
 

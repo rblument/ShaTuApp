@@ -23,6 +23,8 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.util.Random;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import edu.regis.shatu.view.act.NewExampleAction;
 
 import javax.swing.ButtonGroup;
@@ -56,6 +58,11 @@ import edu.regis.shatu.model.aol.TutoringMode;
  * @author rickb
  */
 public class ExclusiveOrView extends UserRequestView implements KeyListener {
+
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(ExclusiveOrView.class.getName());
 
     private TutoringSessionView view;
     private String stringX, stringY;
@@ -500,7 +507,7 @@ public class ExclusiveOrView extends UserRequestView implements KeyListener {
                     responseTextArea.setEnabled(false);
                     hintButton.setEnabled(false);
 
-                    System.err.println("Error updating view: " + e.getMessage());
+                    LOGGER.log(Level.FINE, "The exclusive or example is not loaded yet.", e);
                 }
             }
         }

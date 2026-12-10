@@ -14,6 +14,8 @@ package edu.regis.shatu.view;
 
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
@@ -31,6 +33,11 @@ import javax.swing.JOptionPane;
  * @author rickb
  */
 public class StepView extends JPanel {
+
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(StepView.class.getName());
 
     /**
      * The name of the card (child view) currently displayed in this view. Pass
@@ -104,7 +111,7 @@ public class StepView extends JPanel {
         } catch (IllegalArgException e) {
             // If we get here, we're somehow displaying a view we don't know
             // about, which is a clear coding error.
-            System.out.println("StepView.setModel " + e);
+            LOGGER.log(Level.FINE, "Could not find a view to show the current step.", e);
         }
     }
 
@@ -151,7 +158,7 @@ public class StepView extends JPanel {
             } catch (IllegalArgException e) {
                 // If we get here, we're somehow displaying a view we don't know
                 // about, which is a clear coding error.
-                System.out.println("\nStepView.setModel " + e);
+                LOGGER.log(Level.FINE, "Could not find a view for the selected step.", e);
             }
             
         }

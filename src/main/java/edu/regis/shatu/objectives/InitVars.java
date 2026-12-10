@@ -145,7 +145,6 @@ public class InitVars extends Objective {
         boolean allCorrect = example.allAnswersCorrect();
 
         // Prepare feedback, listing H0 to H7 in order
-        StringBuilder feedback = new StringBuilder();
         StringBuilder correctList = new StringBuilder();
         StringBuilder studentList = new StringBuilder();
 
@@ -154,18 +153,9 @@ public class InitVars extends Objective {
             String userAnswer = example.getUserAnswer(variable);
             String correctAnswer = example.getAnswer(variable);
 
-            feedback.append(variable)
-                    .append(": User Answer: ")
-                    .append(userAnswer)
-                    .append(", Correct Answer: ")
-                    .append(correctAnswer)
-                    .append("\n");
-
             correctList.append(correctAnswer).append(" ");
             studentList.append(userAnswer).append(" ");
         }
-
-        System.out.println("Feedback:\n" + feedback);
 
         // Create StepCompletionReply
         StepCompletionReply stepReply = new StepCompletionReply();
@@ -203,7 +193,6 @@ public class InitVars extends Objective {
 
         if (assessment.getAssessment() == AssessmentLevel.COMPLETED) {
             stepReply.setIsNewTask(true);
-            System.out.println("Next task is recommended.");
         } else {
             stepReply.setIsNewTask(false);
         }

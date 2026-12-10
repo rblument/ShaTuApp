@@ -15,6 +15,8 @@ package edu.regis.shatu.view;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -51,6 +53,11 @@ import edu.regis.shatu.svc.TutorSvc;
  * @author rickb
  */
 public class TutoringSessionView extends GPanel {
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(TutoringSessionView.class.getName());
+
     /**
      * The tutoring session model displayed in this view.
      */
@@ -198,8 +205,7 @@ public class TutoringSessionView extends GPanel {
                 System.err.println("Warning: INFO_MESSAGE has empty or null message");
             }
         } catch (Exception e) {
-            System.err.println("Error parsing INFO_MESSAGE data: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not read the information message data.", e);
         }
     }
 
@@ -244,8 +250,7 @@ public class TutoringSessionView extends GPanel {
             }
             
         } catch (Exception e) {
-            System.err.println("Error completing INFO_MESSAGE step: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not complete the information message step.", e);
         }
     }
 
@@ -280,8 +285,7 @@ public class TutoringSessionView extends GPanel {
                     break;
             }
         } catch (Exception e) {
-            System.err.println("Error handling step completion reply: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not handle the reply to a completed step.", e);
         }
     }
 
@@ -467,8 +471,7 @@ public class TutoringSessionView extends GPanel {
             }
 
         } catch (Exception ex) {
-            System.err.println("requestProblem: exception while requesting problem");
-            ex.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not request a new problem.", ex);
         }
     }
 

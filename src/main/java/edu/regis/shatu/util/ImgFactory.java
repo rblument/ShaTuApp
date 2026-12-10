@@ -18,6 +18,8 @@ package edu.regis.shatu.util;
  */
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
@@ -27,6 +29,11 @@ import javax.swing.ImageIcon;
  * @author rickb
  */
 public class ImgFactory {
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(ImgFactory.class.getName());
+
     /**
      * Directory in the Resource path where the images are located.
      */
@@ -55,7 +62,7 @@ public class ImgFactory {
             return ImageIO.read(ImgFactory.class.getResourceAsStream(path));
             
         } catch (IOException e) {
-            System.err.println("Couldn't find image file: " + path);  
+            LOGGER.log(Level.WARNING, "Could not read an image file.", e);
             return null;
         }
     }

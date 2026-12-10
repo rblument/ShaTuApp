@@ -17,6 +17,8 @@ import java.awt.GridBagConstraints;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import edu.regis.shatu.svc.ServiceFactory;
@@ -29,6 +31,11 @@ import edu.regis.shatu.svc.StudentModelSvc;
  * @author rickb
  */
 public class StepSelectorView extends GPanel {
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(StepSelectorView.class.getName());
+
     /**
      * The currently selected step name.
      */
@@ -226,7 +233,7 @@ public class StepSelectorView extends GPanel {
                 assessmentMap.put(step.toUpperCase(), "In Progress");
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "Could not fetch the step assessment levels.", e);
         }
         return assessmentMap;
     }

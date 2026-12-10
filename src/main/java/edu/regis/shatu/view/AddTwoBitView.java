@@ -21,6 +21,8 @@ import java.awt.Insets;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.math.BigInteger;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -47,6 +49,11 @@ import edu.regis.shatu.model.aol.TutoringMode;
  * @author Amanda Roskelley
  */
 public class AddTwoBitView extends UserRequestView implements KeyListener {
+
+    /**
+     * Exceptions occurring in this class are logged to this logger.
+     */
+    private static final Logger LOGGER = Logger.getLogger(AddTwoBitView.class.getName());
 
     /**
      * The width of the current problem. Addition is modulo 2^m. Updated from
@@ -170,8 +177,6 @@ public class AddTwoBitView extends UserRequestView implements KeyListener {
         while (resultBinary.length() < m) {
             resultBinary = "0" + resultBinary;
         }
-
-        System.out.println("Result : " + resultBinary);
 
         return resultBinary;
     }
@@ -334,7 +339,7 @@ public class AddTwoBitView extends UserRequestView implements KeyListener {
                     responseTextArea.setEnabled(true);
                     hintButton.setEnabled(true);
                 } catch (NullPointerException e) {
-                    System.out.println("Example is empty.");
+                    LOGGER.log(Level.FINE, "The add two bit example is empty.", e);
                     checkButton.setEnabled(false);
                     responseTextArea.setEnabled(false);
                     hintButton.setEnabled(false);

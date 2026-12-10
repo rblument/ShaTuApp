@@ -218,7 +218,7 @@ public class ShaTuTutor implements TutorSvc {
                     return createPlainError(DATABASE_ERROR_MESSAGE, ex.toString(), ex);
                 }
 
-                String msg = "Session verified for " + request.getUserId();
+                String msg = "Session verified";
                 Logger.getLogger(ShaTuTutor.class.getName()).log(Level.INFO, msg);
                 break;
 
@@ -526,13 +526,10 @@ public class ShaTuTutor implements TutorSvc {
             TutoringMode mode = dao.retrieveTutoringMode(userId);
 
             if (mode == null) {
-                System.out.println("[ShaTuTutor.java] - [DeveloperMode] - no override for userId=" + userId);
                 return;
             }
 
             session.setTutoringMode(mode);
-
-            System.out.println("[ShaTuTutor.java] - [DeveloperMode] - tutoringMode override applied=" + mode);
 
         } catch (NonRecoverableException ex) {
             Logger.getLogger(ShaTuTutor.class.getName()).log(
@@ -588,14 +585,10 @@ public class ShaTuTutor implements TutorSvc {
                         dao.addPendingTask(session.getId(), firstTask);
 
                         session = svc.retrieve(dbAcct);
-
-                        System.out.println("signIn recovery added taskId=" + firstTask.getId());
-                        System.out.println("signIn recovery added stepId=" + firstTask.getCurrentStep().getId());
                     }
                 }
                 
                 
-                System.out.println("signIn sessionId=" + session.getId());
                 System.out.println("signIn pending task count=" + session.getTasks().size());
                 System.out.println("signIn problem task count=" + session.getProblem().getTasks().size());
 
@@ -1647,7 +1640,6 @@ public class ShaTuTutor implements TutorSvc {
                 // A mode picked in developer mode wins over the assessment.
                 TutoringMode override = developerModeOverride();
                 session.setTutoringMode(override != null ? override : modeFor(assessment.getAssessment()));
-                System.out.println("Session tutoring mode synced to: " + session.getTutoringMode() + " for " + problemType);
                 return session.getTutoringMode();
             }
         }

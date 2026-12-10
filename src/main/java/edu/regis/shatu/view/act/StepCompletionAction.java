@@ -155,7 +155,6 @@ public class StepCompletionAction extends ShaTuGuiAction {
                         Step step = pendingTask.getCurrentStep().getStep();
                        
                         if (step.getSubType() == StepSubType.STEP_COMPLETION_REPLY) {
-                            System.out.println("StepData: " + step.getData());
                             StepCompletionReply stepReply = gson.fromJson(step.getData(), StepCompletionReply.class);
   
                             if (stepReply.isCorrect()) {
@@ -171,13 +170,11 @@ public class StepCompletionAction extends ShaTuGuiAction {
 
                                     switch (choice) {
                                         case 0 -> {
-                                            System.out.println("Next Task returned by tutor");
                                             // Do nothing here yet if tutor still returned only a completion reply.
                                             // Once ShaTuTutor returns the real next PendingTask, this branch can
                                             // also call loadReturnedTask(task).
                                         }
                                         default -> {
-                                            System.out.println("try similar problem");
                                             NewExampleAction.instance().actionPerformed(null);
                                         }
                                     }
@@ -197,18 +194,15 @@ public class StepCompletionAction extends ShaTuGuiAction {
 
                                 switch (choice) {
                                     case 1 -> {
-                                        System.out.println("try similar problem");
                                         NewExampleAction.instance().actionPerformed(null);
                                     }
                                     case 2 -> {
-                                        System.out.println("show answer");
                                         recordCorrectAnswerRequest(gson, account, ex);
                                         JOptionPane.showMessageDialog(MainFrame.instance(),
                                                 stepReply.getCorrectAnswer(), "Tutor Reply",
                                                 JOptionPane.INFORMATION_MESSAGE);
                                         NewExampleAction.instance().actionPerformed(null);
                                     }
-                                    default -> System.out.println("try again");
                                 }
                             }
 
@@ -219,7 +213,7 @@ public class StepCompletionAction extends ShaTuGuiAction {
 
             }
         } catch (IllegalArgException e) {
-            System.out.println("Illegal arg exception " + e);
+            LOGGER.log(Level.WARNING, "Could not complete the step.", e);
         }
     }
 

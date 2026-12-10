@@ -14,6 +14,7 @@ package edu.regis.shatu.view.act;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.swing.JOptionPane;
@@ -50,7 +51,7 @@ public class HintAction extends ShaTuGuiAction {
     /**
      * Exceptions occurring in this class are also logged to this logger.
      */
-    private static final Logger LOGGER = Logger.getLogger(StepCompletionAction.class.getName());
+    private static final Logger LOGGER = Logger.getLogger(HintAction.class.getName());
 
     /**
      * The single instance of this hint action.
@@ -140,7 +141,7 @@ public class HintAction extends ShaTuGuiAction {
                     }
             }
         } catch (IllegalArgException e) {
-            System.out.println("Illegal arg exception " + e);
+            LOGGER.log(Level.WARNING, "Could not complete the hint request.", e);
         }
     }
 
