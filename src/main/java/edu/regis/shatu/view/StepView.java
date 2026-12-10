@@ -83,6 +83,16 @@ public class StepView extends JPanel {
     private MessageLenView messageLenView;
 
     /**
+     * The lesson page for Message Preprocessing, which only shows text.
+     */
+    private LessonView preprocessingLesson;
+
+    /**
+     * The lesson page for Hash Computation, which only shows text.
+     */
+    private LessonView hashLesson;
+
+    /**
      * Initialize and layout the child components (cards) displayed in this
      * view.
      */
@@ -105,6 +115,11 @@ public class StepView extends JPanel {
 
     public void setModel(TutoringSession model) {
         this.model = model;
+
+        // A lesson page has no view that takes a model.
+        if (isLesson(selectedPanel)) {
+            return;
+        }
 
         try {
             getUserRequestView().setModel(model);
@@ -129,6 +144,11 @@ public class StepView extends JPanel {
 
             selectedPanel = name;
             System.out.print(name);
+
+            // A lesson page makes no request to the tutor.
+            if (isLesson(name)) {
+                return;
+            }
             
             try {                
                 if(MainFrame.instance() == null){
@@ -221,6 +241,18 @@ public class StepView extends JPanel {
     }
 
     /**
+     * Tell whether a selection is one of the two lesson pages, which show text
+     * and are not a view of the tutor's problems.
+     *
+     * @param selection a StepSelection (may be null)
+     * @return true for Message Preprocessing and Hash Computation
+     */
+    static boolean isLesson(StepSelection selection) {
+        return selection == StepSelection.MESSAGE_PREPROCESSING
+                || selection == StepSelection.HASH_COMPUTATION;
+    }
+
+    /**
      * Create the child GUI components appearing in this frame.
      */
     private void initializeComponents() {
@@ -242,6 +274,8 @@ public class StepView extends JPanel {
         choiceFunctionView = new ChoiceFunctionView();
         stepReplyView = new StepCompletionReplyView();
         messageLenView = new MessageLenView();
+        preprocessingLesson = new LessonView(LessonContent.preprocessingPage());
+        hashLesson = new LessonView(LessonContent.hashPage());
     }
 
     /**
@@ -264,6 +298,8 @@ public class StepView extends JPanel {
         add(exclusiveOrView, StepSelection.XOR.toString());
         add(choiceFunctionView, StepSelection.CHOICE_FUNCTION.toString());
         add(messageLenView, StepSelection.LENGTH.toString());
+        add(preprocessingLesson, StepSelection.MESSAGE_PREPROCESSING.toString());
+        add(hashLesson, StepSelection.HASH_COMPUTATION.toString());
 
         add(stepReplyView, StepSelection.STEP_REPLY.toString());
     }

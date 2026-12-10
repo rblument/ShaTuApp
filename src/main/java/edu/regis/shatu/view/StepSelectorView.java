@@ -119,8 +119,9 @@ public class StepSelectorView extends GPanel {
         panel.setBackground(REGIS_BLUE);
         panel.setBorder(BorderFactory.createLineBorder(Color.BLACK));
         
-        JLabel label = new JLabel("Message Preprocessing");
-        label.setForeground(Color.WHITE);
+        // The heading opens the lesson page, and is a little larger than the steps.
+        JLabel label = StepSelection.MESSAGE_PREPROCESSING.getLabel();
+        label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() + 2));
         panel.addc(label, 0, 0, 1, 1, 1.0, 0.0,
                 GridBagConstraints.CENTER, GridBagConstraints.HORIZONTAL,
                 5, 5, 5, 5);
@@ -150,8 +151,9 @@ public class StepSelectorView extends GPanel {
         panel.setBackground(REGIS_BLUE); 
         panel.setBorder(BorderFactory.createLineBorder(Color.BLACK));
         
-        JLabel label = new JLabel("Hash Computation");
-        label.setForeground(Color.WHITE);
+        // The heading opens the lesson page, and is a little larger than the steps.
+        JLabel label = StepSelection.HASH_COMPUTATION.getLabel();
+        label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() + 2));
         panel.addc(label, 0, 0, 1, 1, 1.0, 1.0,
                 GridBagConstraints.CENTER, GridBagConstraints.HORIZONTAL,
                 5, 5, 5, 5);
