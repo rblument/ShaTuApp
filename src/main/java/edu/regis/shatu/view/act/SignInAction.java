@@ -111,6 +111,7 @@ public class SignInAction extends ShaTuGuiAction {
                 
                 // Start tracking user inactivity
                 inactivityManager.startTracking();
+                HintReminder.instance().start();
                 
                 break;
                 

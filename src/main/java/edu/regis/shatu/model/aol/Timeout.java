@@ -22,6 +22,11 @@ package edu.regis.shatu.model.aol;
  * @author rickb
  */
 public class Timeout {
+    /**
+     * The event of a timeout that reminds the student they can ask for a hint.
+     */
+    public static final String REMINDER_EVENT = "Reminder";
+
      /**
      * The type of action that initialized this timeout.
      */
