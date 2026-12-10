@@ -27,3 +27,67 @@ jobs:
 
       - name: Run All Tests
         run: mvn --batch-mode --no-transfer-progress clean test
+
+  # A separate job, so that a problem with the database steps cannot fail "Run Tests".
+  database-tests:
+    name: Run Tests With MySQL
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Java Setup (V21)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Start MySQL
+        run: sudo systemctl start mysql.service
+
+      - name: Load the ShaTu database
+        run: sudo mysql --user=root --password=root < setup_ShaTuDB.sql
+
+      - name: Run All Tests
+        run: mvn --batch-mode --no-transfer-progress clean test
+
+      - name: Show skipped tests
+        if: ${{ !cancelled() }}
+        run: |
+          if ! ls target/surefire-reports/TEST-*.xml > /dev/null 2>&1; then
+            echo "No test reports found in target/surefire-reports"
+            exit 1
+          fi
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          found = False
+          for path in sorted(glob.glob("target/surefire-reports/TEST-*.xml")):
+              suite = ET.parse(path).getroot()
+              skipped = [t for t in suite.iter("testcase") if t.find("skipped") is not None]
+              if not skipped:
+                  continue
+              found = True
+              print(f"{suite.get('name')}: {len(skipped)} skipped")
+              for t in skipped:
+                  s = t.find("skipped")
+                  reason = (s.text or "").split("\tat ")[0]
+                  message = s.get("message") or " ".join(reason.split())[:200]
+                  print(f"  {t.get('name')}: {message}")
+              print(f"::warning::{suite.get('name')} has {len(skipped)} skipped tests")
+          if not found:
+              print("No tests were skipped")
+          EOF
+
+      - name: Build the jar
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+
+      - name: Keep the jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: ShaTuApp-jar
+          path: target/ShaTuApp-*.jar
+          if-no-files-found: error
