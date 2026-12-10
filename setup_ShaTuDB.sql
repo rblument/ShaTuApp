@@ -359,7 +359,7 @@ INSERT INTO Step (Id, TaskId, Title, Description, SequenceIndex, ExercisedCompon
 VALUES (1, 10, 'Encode ASCII', 'Convert the question to binary', 0, 100, 'ENCODE_ASCII', 0, 0);
 
 INSERT INTO Step (Id, TaskId, Title, Description, SequenceIndex, ExercisedComponentId, StepSubType, SubTypeId, TimeoutId)
-VALUES (2, 20, 'Add One Bit', 'Append a single 1 bit to the encoded message', 0, 101, 'ADD_ONE_BIT', 0, 0);
+VALUES (2, 20, 'Add One Bit', 'Append a single 1 bit to the encoded message', 0, 110, 'ADD_ONE_BIT', 0, 0);
 
 INSERT INTO Task (Id, ProblemId, Title, Description, Kind, SequenceIndex, ExampleType)
  VALUES (0, 1, 'Welcome', 'Let''s get started', 'MESSAGE', 0, 'ALL');
@@ -409,6 +409,10 @@ INSERT INTO Task (Id, ProblemId, Title, Description, Kind, SequenceIndex, Exampl
 -- NEW: SHA ONE Task (TaskId 230) for the Sigma1 function
 INSERT INTO Task (Id, ProblemId, Title, Description, Kind, SequenceIndex, ExampleType)
  VALUES (230, 1, 'SHA Sum 1 Function', 'Use the Sigma1 function.', 'PROBLEM', 15, 'SHA_ONE');
+
+-- Add Bits is the last task: 240 is the next Id after 230 and 16 the next SequenceIndex after 15
+INSERT INTO Task (Id, ProblemId, Title, Description, Kind, SequenceIndex, ExampleType)
+ VALUES (240, 1, 'Add bit strings', 'Demonstrate the ability to add two bit strings together.', 'PROBLEM', 16, 'ADD_BITS');
 
 
 INSERT INTO Timeout (Id, TimeoutType, Seconds, Event, Msg)
@@ -590,6 +594,9 @@ INSERT INTO Step (Id, TaskId, Title, Description, SequenceIndex, ExercisedCompon
 
 INSERT INTO Step (Id, TaskId, Title, Description, SequenceIndex, ExercisedComponentId, StepSubType, SubTypeId, TimeoutId)
  VALUES (230, 230, 'SHA Sum 1 Function', 'Use the Sigma1 function.', 0, 240, 'SHA_ONE', 0, 0);
+
+INSERT INTO Step (Id, TaskId, Title, Description, SequenceIndex, ExercisedComponentId, StepSubType, SubTypeId, TimeoutId)
+ VALUES (240, 240, 'Add bit strings', 'Demonstrate the ability to add two bit strings together.', 0, 220, 'ADD_BITS', 0, 0);
 
 ALTER Table CompletedStep
 ADD CONSTRAINT fk_completedstep_userid

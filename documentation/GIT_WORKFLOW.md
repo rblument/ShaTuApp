@@ -21,10 +21,10 @@ git pull origin development
 
 Create the new branch in your local repository:
 ```
-git checkout -b <SHAT-n>
+git checkout -b <your-branch-name>
 ```
-**Note:** The ShaTu project names branches after the Jira task for which the 
-work is being done (e.g., SHAT-123).
+**Note:** Put your name in the branch name, so everyone can see whose branch it is
+(e.g., sigfredo-14, users/peter/choiceFunc or zumaya-22nov2026-part6).
 
 ## Stage Your Changes
 To see which files you have changed or added, use:
@@ -80,7 +80,8 @@ git push -u origin <branch-you-will-push>
 ## Open a Pull Request (PR)
 1. Go to the project's repository page on GitHub
 2. Click **Compare & pull request**
-3. Title your PR starting with the Jira task ID (e.g., SHAT 123: Create Git Worflow Guide)
+3. Give the PR a short title that says what it does. If it fixes a GitHub issue, start the title
+with the issue number (e.g., #313: Let Sha One Hint work without an answer)
 4. In the description, explain the changes you made and why
 5. Submit the pull request
 

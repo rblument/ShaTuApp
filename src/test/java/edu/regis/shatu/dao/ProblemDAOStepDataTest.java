@@ -65,10 +65,10 @@ class ProblemDAOStepDataTest {
 
     /** The knowledge component each task of the seeded course exercises (setup_ShaTuDB.sql). */
     private static final Map<Integer, Integer> KNOWLEDGE_COMPONENT_OF_TASK = Map.ofEntries(
-            Map.entry(0, 0), Map.entry(10, 100), Map.entry(20, 101), Map.entry(30, 120), Map.entry(40, 130),
+            Map.entry(0, 0), Map.entry(10, 100), Map.entry(20, 110), Map.entry(30, 120), Map.entry(40, 130),
             Map.entry(50, 140), Map.entry(60, 150), Map.entry(70, 160), Map.entry(80, 170), Map.entry(90, 180),
             Map.entry(100, 190), Map.entry(110, 210), Map.entry(120, 200), Map.entry(130, 100),
-            Map.entry(140, 230), Map.entry(230, 240));
+            Map.entry(140, 230), Map.entry(230, 240), Map.entry(240, 220));
 
     /** Calls the private method that loads the data of a step, which needs no database for a practice step. */
     private static String extract(StepSubType type, String message, int sequenceIndex) throws Throwable {

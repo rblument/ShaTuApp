@@ -125,11 +125,28 @@ public class CompletedStepDAOTest {
     }
 
     @Test
-    @DisplayName("a sub type with no Step row is still recorded, with unresolved ids")
-    void unknownStepIsStillRecorded() throws Exception {
-        // ADD_BITS has no Task or Step row in the seed data.
+    @DisplayName("an Add Bits step is stored against the Add Bits task and step")
+    void addBitsStepIsLinkedToItsTaskAndStep() throws Exception {
+        // example() builds steps with id 1, which is not an ADD_BITS step.
         CompletedStep done = dao.record(USER_ID, COURSE_ID, TutoringMode.DO_ONE,
                 completion(1, StepSubType.ADD_BITS, 0));
+
+        assertEquals(240, done.getStepId());
+        assertEquals(240, done.getTaskId());
+
+        List<CompletedStep> stored = dao.retrieve(USER_ID);
+        assertEquals(1, stored.size());
+        assertEquals(240, stored.get(0).getStepId());
+        assertEquals(240, stored.get(0).getTaskId());
+        assertEquals(StepSubType.ADD_BITS, stored.get(0).getSubType());
+    }
+
+    @Test
+    @DisplayName("a sub type with no Step row is still recorded, with unresolved ids")
+    void unknownStepIsStillRecorded() throws Exception {
+        // REQUEST_HINT has no Task or Step row in the seed data.
+        CompletedStep done = dao.record(USER_ID, COURSE_ID, TutoringMode.DO_ONE,
+                completion(1, StepSubType.REQUEST_HINT, 0));
 
         assertEquals(-1, done.getTaskId());
         assertEquals(-1, done.getStepId());
@@ -137,7 +154,7 @@ public class CompletedStepDAOTest {
         List<CompletedStep> stored = dao.retrieve(USER_ID);
         assertEquals(1, stored.size());
         assertEquals(-1, stored.get(0).getTaskId());
-        assertEquals(StepSubType.ADD_BITS, stored.get(0).getSubType());
+        assertEquals(StepSubType.REQUEST_HINT, stored.get(0).getSubType());
     }
 
     @Test
